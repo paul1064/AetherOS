@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import sqlite3
 import subprocess
 import time
@@ -900,24 +901,61 @@ def mark_event_done(event_id: int) -> None:
     db.close()
 
 
+FORBIDDEN_COMMAND_METACHARS = (";", "&&", "||", "|", "`", "$(", ">")
+
+
+def _parse_command_tokens(command: str) -> tuple[list[str] | None, str]:
+    if not command or not command.strip():
+        return None, "Empty command"
+
+    for meta in FORBIDDEN_COMMAND_METACHARS:
+        if meta in command:
+            return None, f"Blocked shell operator: {meta}"
+
+    try:
+        tokens = shlex.split(command)
+    except ValueError as exc:
+        return None, f"Invalid command syntax: {exc}"
+
+    if not tokens:
+        return None, "Empty command"
+
+    return tokens, ""
+
+
+def _tokens_match_allowed(tokens: list[str], allowed_entry: str) -> bool:
+    allowed_tokens = shlex.split(allowed_entry)
+    if not allowed_tokens:
+        return False
+    return tokens == allowed_tokens or tokens[: len(allowed_tokens)] == allowed_tokens
+
+
 def command_allowed(command: str) -> tuple[bool, str]:
+    tokens, err = _parse_command_tokens(command)
+    if tokens is None:
+        return False, err
+
     policy = load_policy()
     for pattern in policy.get("blocked_patterns", []):
         if pattern in command:
             return False, f"Blocked by policy pattern: {pattern}"
 
     for allowed in policy.get("allowed_read_commands", []):
-        if command == allowed or command.startswith(f"{allowed} "):
+        if _tokens_match_allowed(tokens, allowed):
             return True, "Read command allowed"
 
     for allowed in policy.get("allowed_write_commands", []):
-        if command == allowed or command.startswith(f"{allowed} "):
+        if _tokens_match_allowed(tokens, allowed):
             return True, "Write command allowed"
 
     return False, "Command not in allow-list"
 
 
 def command_allowed_for_source(source_name: str, command: str) -> tuple[bool, str]:
+    tokens, err = _parse_command_tokens(command)
+    if tokens is None:
+        return False, err
+
     policy = load_policy()
     for pattern in policy.get("blocked_patterns", []):
         if pattern in command:
@@ -929,7 +967,7 @@ def command_allowed_for_source(source_name: str, command: str) -> tuple[bool, st
     allowed_prefixes = profile.get("allowed_prefixes", [])
 
     for allowed in allowed_prefixes:
-        if command == allowed or command.startswith(f"{allowed} "):
+        if _tokens_match_allowed(tokens, allowed):
             return True, f"Allowed by capability profile: {capability_profile}"
 
     return False, f"Command not allowed for source profile: {capability_profile}"
@@ -942,9 +980,12 @@ def confirmation_required(command: str) -> bool:
 
 
 def run_command(command: str) -> tuple[int, str]:
+    tokens, err = _parse_command_tokens(command)
+    if tokens is None:
+        return 1, err
+
     proc = subprocess.run(
-        command,
-        shell=True,
+        tokens,
         text=True,
         capture_output=True,
         timeout=120,
