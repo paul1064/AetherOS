@@ -8,6 +8,9 @@ on:
   schedule:
     - cron: '0 2 * * 1'
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Code Quality
@@ -27,16 +30,16 @@ jobs:
           pip install flake8 black isort mypy
       
       - name: Run Black formatter check
-        run: black --check lib/ agents/ || true
+        run: black --check lib/ agents/
       
       - name: Run isort check
-        run: isort --check-only lib/ agents/ || true
+        run: isort --check-only lib/ agents/
       
       - name: Run Flake8 linter
         run: flake8 lib/ agents/ --max-line-length=100 --extend-ignore=E203
       
       - name: Run MyPy type checker
-        run: mypy lib/ agents/ --ignore-missing-imports || true
+        run: mypy lib/ agents/ --ignore-missing-imports
 
   test:
     name: Tests
@@ -72,16 +75,26 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
-      
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python
+
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
       
       - name: Check for secrets
         run: |
           echo "Checking for accidentally committed secrets..."
-          grep -r "password\s*=\s*['\"][^'\"]" --include="*.py" lib/ agents/ && exit 1 || true
+          if grep -r "password\s*=\s*['\"][^'\"]" --include="*.py" lib/ agents/; then
+            exit 1
+          fi
 
   build:
     name: Build Package
