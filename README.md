@@ -1,5 +1,8 @@
 # AetherOS
 
+> **Status: Prototyp, nicht auf Produktivrechnern installieren.**
+> Der Container-Subagent (`containers/subagent-base`) ist derzeit ein Platzhalter, und es gibt aktuell keine automatisierten Tests im Repository.
+
 **An AI-Native Operating System Layer for Linux**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
