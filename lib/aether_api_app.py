@@ -3,11 +3,16 @@
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
+import secrets
 import subprocess
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from aether_core import (
@@ -38,7 +43,58 @@ from aether_core import (
     update_governance_profile,
 )
 
-app = FastAPI(title="AetherOS Local Control API", version="0.4.0")
+
+def api_token_path() -> Path:
+    state_dir = Path(load_config().raw["runtime"]["state_dir"])
+    return state_dir / "api.token"
+
+
+def ensure_api_token() -> str:
+    token_path = api_token_path()
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    if token_path.exists():
+        existing = token_path.read_text(encoding="utf-8").strip()
+        if existing:
+            os.chmod(token_path, 0o600)
+            return existing
+
+    token = secrets.token_hex(32)
+    fd = os.open(
+        str(token_path),
+        os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+        0o600,
+    )
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(f"{token}\n")
+    os.chmod(token_path, 0o600)
+    return token
+
+
+def require_api_token(
+    authorization: str | None = Header(default=None),
+    x_aether_token: str | None = Header(default=None),
+) -> None:
+    expected = ensure_api_token()
+    provided = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        provided = authorization[7:].strip()
+    elif x_aether_token:
+        provided = x_aether_token.strip()
+
+    if not provided or not hmac.compare_digest(
+        provided.encode("utf-8"),
+        expected.encode("utf-8"),
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or missing API token")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    ensure_api_token()
+    yield
+
+
+app = FastAPI(title="AetherOS Local Control API", version="0.4.0", lifespan=lifespan)
 
 
 class SubmitPromptRequest(BaseModel):
@@ -96,7 +152,7 @@ def status() -> dict[str, Any]:
     }
 
 
-@app.post("/shell/submit")
+@app.post("/shell/submit", dependencies=[Depends(require_api_token)])
 def shell_submit(request: SubmitPromptRequest) -> dict[str, str]:
     emit_event("user.prompt.received", "aether-api", {"text": request.text})
     return {"status": "queued", "text": request.text}
@@ -126,7 +182,10 @@ def proposal_get(proposal_id: int) -> dict[str, Any]:
     return dict(proposal)
 
 
-@app.post("/proposals/{proposal_id}/approve")
+@app.post(
+    "/proposals/{proposal_id}/approve",
+    dependencies=[Depends(require_api_token)],
+)
 def proposal_approve(proposal_id: int, request: NoteRequest) -> dict[str, Any]:
     if not approve_proposal(proposal_id, request.note):
         raise HTTPException(status_code=404, detail="Proposal not found")
@@ -135,7 +194,10 @@ def proposal_approve(proposal_id: int, request: NoteRequest) -> dict[str, Any]:
     return {"status": "approved", "proposal_id": proposal_id}
 
 
-@app.post("/proposals/{proposal_id}/reject")
+@app.post(
+    "/proposals/{proposal_id}/reject",
+    dependencies=[Depends(require_api_token)],
+)
 def proposal_reject(proposal_id: int, request: NoteRequest) -> dict[str, Any]:
     if not reject_proposal(proposal_id, request.note):
         raise HTTPException(status_code=404, detail="Proposal not found")
@@ -144,7 +206,10 @@ def proposal_reject(proposal_id: int, request: NoteRequest) -> dict[str, Any]:
     return {"status": "rejected", "proposal_id": proposal_id}
 
 
-@app.post("/multimodal/screenshot")
+@app.post(
+    "/multimodal/screenshot",
+    dependencies=[Depends(require_api_token)],
+)
 def multimodal_screenshot() -> dict[str, Any]:
     result = subprocess.run(
         [str(AETHER_ROOT / "bin" / "aether-screenshot")],
@@ -159,7 +224,7 @@ def multimodal_screenshot() -> dict[str, Any]:
     return {"status": "ok", "output": output}
 
 
-@app.post("/multimodal/stt")
+@app.post("/multimodal/stt", dependencies=[Depends(require_api_token)])
 def multimodal_stt(request: SpeechRequest) -> dict[str, Any]:
     result = subprocess.run(
         [str(AETHER_ROOT / "bin" / "aether-stt"), request.audio_path],
@@ -179,7 +244,7 @@ def config() -> dict[str, Any]:
     return load_config().raw
 
 
-@app.post("/meta/jobs")
+@app.post("/meta/jobs", dependencies=[Depends(require_api_token)])
 def meta_job_create(request: MetaJobRequest) -> dict[str, Any]:
     job_id = create_meta_job(
         name=request.name,
@@ -211,7 +276,7 @@ def memory_recent(limit: int = 20) -> list[dict[str, Any]]:
     return [dict(row) for row in recent_long_term_memories(limit=limit)]
 
 
-@app.post("/memory/search")
+@app.post("/memory/search", dependencies=[Depends(require_api_token)])
 def memory_search(request: MemorySearchRequest) -> list[dict[str, Any]]:
     return [dict(row) for row in search_long_term_memory(request.query, limit=20)]
 
@@ -231,7 +296,10 @@ def governance_profiles() -> list[dict[str, Any]]:
     return [dict(row) for row in list_governance_profiles()]
 
 
-@app.post("/governance/profiles")
+@app.post(
+    "/governance/profiles",
+    dependencies=[Depends(require_api_token)],
+)
 def governance_profile_update(request: GovernanceProfileRequest) -> dict[str, Any]:
     update_governance_profile(request.source_name, request.capability_profile)
     event_data = {
@@ -264,7 +332,7 @@ def model_get(model_name: str) -> dict[str, Any]:
     return dict(row)
 
 
-@app.post("/models/pull")
+@app.post("/models/pull", dependencies=[Depends(require_api_token)])
 def models_pull(request: ModelPullRequest) -> dict[str, Any]:
     result = subprocess.run(
         [str(AETHER_ROOT / "bin" / "aether-models"), "--pull", request.model_name],
@@ -294,7 +362,7 @@ def verify() -> dict[str, Any]:
     return json.loads(output)
 
 
-@app.post("/reports/export")
+@app.post("/reports/export", dependencies=[Depends(require_api_token)])
 def reports_export() -> dict[str, Any]:
     result = subprocess.run(
         [str(AETHER_ROOT / "bin" / "aether-report")],
