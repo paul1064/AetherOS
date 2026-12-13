@@ -17,7 +17,7 @@ We take the security of AetherOS seriously. If you believe you've found a securi
 
 ### How to Report
 
-1. **Email**: Send details to security@aetheros.dev (when available) or open a private GitHub Security Advisory
+1. **GitHub Security Advisory**: Open a private report via [GitHub Security Advisories](https://github.com/paul1064/AetherOS/security/advisories/new)
 2. **Include**:
    - Description of the vulnerability
    - Steps to reproduce
@@ -129,8 +129,7 @@ Subscribe to GitHub release notifications to stay informed.
 ## Contact
 
 For security-related questions or concerns:
-- GitHub Security Advisories (preferred)
-- Email: security@aetheros.dev (future)
+- [GitHub Security Advisories](https://github.com/paul1064/AetherOS/security/advisories) (private vulnerability reporting)
 
 ---
 

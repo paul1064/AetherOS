@@ -9,10 +9,10 @@ description = "Self-organizing AI desktop OS with multi-agent orchestration"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-    {name = "AetherOS Team", email = "team@aetheros.dev"}
+    {name = "AetherOS Team"}
 ]
 maintainers = [
-    {name = "AetherOS Team", email = "team@aetheros.dev"}
+    {name = "AetherOS Team"}
 ]
 keywords = [
     "ai",
@@ -71,6 +71,7 @@ Documentation = "https://github.com/aetheros/aetheros#readme"
 Repository = "https://github.com/aetheros/aetheros.git"
 Issues = "https://github.com/aetheros/aetheros/issues"
 Changelog = "https://github.com/aetheros/aetheros/blob/main/CHANGELOG.md"
+"Security Advisories" = "https://github.com/paul1064/AetherOS/security/advisories"
 
 [project.scripts]
 aether = "bin.aether:main"
