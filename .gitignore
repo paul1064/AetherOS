@@ -34,4 +34,8 @@ htmlcov/
 # Testing
 .pytest_cache/
 .mypy_cache/
+
+# Runtime & local state
+data/
+runtime/
 ```
