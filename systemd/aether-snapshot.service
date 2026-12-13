@@ -3,6 +3,9 @@ Description=AetherOS Snapshot Service
 After=local-fs.target
 
 [Service]
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 Type=oneshot
 ExecStart=/home/miqua/Desktop/AetherOS/install/snapshot-manager.sh / /.snapshots boot
 StandardOutput=journal
