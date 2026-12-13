@@ -4,12 +4,13 @@
 set -euo pipefail
 
 TARGET_DISK=""
+ASSUME_YES=0
 BOOT_PART_SIZE_MIB="${BOOT_PART_SIZE_MIB:-1024}"
 SWAP_SIZE_GIB="${SWAP_SIZE_GIB:-8}"
 
 usage() {
   cat <<'EOF'
-usage: disk-layout.sh --disk /dev/nvme0n1
+usage: disk-layout.sh --disk /dev/nvme0n1 [--yes]
 
 Creates a GPT disk layout suitable for AetherOS:
 - EFI system partition
@@ -23,6 +24,10 @@ while [[ $# -gt 0 ]]; do
     --disk)
       TARGET_DISK="$2"
       shift 2
+      ;;
+    --yes)
+      ASSUME_YES=1
+      shift
       ;;
     *)
       usage
@@ -39,6 +44,19 @@ fi
 if [[ ! -b "${TARGET_DISK}" ]]; then
   echo "[ERROR] Disk not found: ${TARGET_DISK}"
   exit 1
+fi
+
+DISK_SIZE="$(lsblk -dn -o SIZE "${TARGET_DISK}" 2>/dev/null || echo "unknown")"
+DISK_MODEL="$(lsblk -dn -o MODEL "${TARGET_DISK}" 2>/dev/null | xargs || echo "unknown")"
+echo "[WARN] Target disk: ${TARGET_DISK} (Size: ${DISK_SIZE}, Model: ${DISK_MODEL})"
+
+if [[ "${ASSUME_YES}" -ne 1 ]]; then
+  CONFIRM_DISK=""
+  read -r -p "ALL DATA ON ${TARGET_DISK} WILL BE DESTROYED. Type '${TARGET_DISK}' to continue: " CONFIRM_DISK
+  if [[ "${CONFIRM_DISK}" != "${TARGET_DISK}" ]]; then
+    echo "[INFO] Aborted disk partitioning."
+    exit 1
+  fi
 fi
 
 echo "[INFO] Partitioning ${TARGET_DISK}"
