@@ -5,6 +5,11 @@ Wants=network-online.target ollama.service
 Requires=aether-bootstrap.service
 
 [Service]
+User=miqua
+Group=miqua
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 Type=simple
 ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-supervisor
 Restart=always

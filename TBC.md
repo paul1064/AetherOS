@@ -37,6 +37,8 @@ Auf GitHub gibt es bereits `paul1064/AetherOS` (öffentlich, angelegt 03.04.2026
 
 Vor dem Weitermachen klären: Ist die RSI-Idee eine Fortsetzung dieses Repos (dann wäre der Meta-Agent der Andockpunkt), oder ein neues Projekt, das einen eigenen Namen braucht?
 
+**Urteil:** Die RSI-Idee wird ein eigenes Projekt – als kleiner Messaufbau neben `paul1064/ie-h`. Der Meta-Agent hier verteilt nur Jobs und ist kein Andockpunkt.
+
 ## Wiedereinstieg
 
 Mit der offenen Frage oben anfangen. Erst wenn die Zeile steht, die fünf weiteren Fragen durchgehen und daraus `PLAN.md` schreiben, mit Urteil: bauen, kleiner bauen oder lassen.

@@ -4,6 +4,11 @@ After=network-online.target ollama.service
 Wants=network-online.target ollama.service
 
 [Service]
+User=miqua
+Group=miqua
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 Type=oneshot
 ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-bootstrap
 RemainAfterExit=yes

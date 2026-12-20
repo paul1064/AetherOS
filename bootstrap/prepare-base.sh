@@ -66,7 +66,7 @@ create_user_mappings() {
     exit 1
   fi
 
-  usermod -aG sudo,video,audio,render,netdev "${AETHER_USER}" || true
+  usermod -aG video,audio,render,netdev "${AETHER_USER}" || true
 
   if ! grep -q "^${AETHER_USER}:" /etc/subuid; then
     echo "${AETHER_USER}:100000:65536" >> /etc/subuid
@@ -83,7 +83,31 @@ install_ollama() {
     return
   fi
 
-  curl -fsSL https://ollama.com/install.sh | sh
+  local installer_tmp
+  installer_tmp="$(mktemp /tmp/ollama-install.XXXXXX.sh)"
+  curl -fsSL "https://ollama.com/install.sh" -o "${installer_tmp}"
+
+  local installer_sha256
+  installer_sha256="$(sha256sum "${installer_tmp}" | awk '{print $1}')"
+  echo "[INFO] Downloaded Ollama installer: ${installer_tmp}"
+  echo "[INFO] Ollama installer SHA-256: ${installer_sha256}"
+
+  if [[ "${AETHER_ASSUME_YES:-0}" != "1" ]]; then
+    local reply=""
+    read -r -p "Run Ollama installer (${installer_sha256})? [y/N] " reply
+    case "${reply}" in
+      y|Y|yes|YES)
+        ;;
+      *)
+        echo "[INFO] Aborted Ollama installation."
+        rm -f "${installer_tmp}"
+        exit 1
+        ;;
+    esac
+  fi
+
+  sh "${installer_tmp}"
+  rm -f "${installer_tmp}"
   systemctl enable ollama
   systemctl start ollama
 }

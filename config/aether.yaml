@@ -1,6 +1,6 @@
 system:
   name: "AetherOS"
-  version: "0.1.0-bootstrap"
+  version: "0.13.0"
   root: "."
   license: "MIT"
 

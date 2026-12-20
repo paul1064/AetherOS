@@ -4,6 +4,11 @@ After=aether-bootstrap.service aether-vector-memory.service
 Requires=aether-bootstrap.service
 
 [Service]
+User=miqua
+Group=miqua
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 Type=simple
 ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-memory-curator
 Restart=always
