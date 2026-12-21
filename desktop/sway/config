@@ -1,0 +1,85 @@
+# AetherOS Sway baseline configuration
+# Uses XKB_DEFAULT_LAYOUT from /etc/aetheros/keymap (set via `aether-live-setup --set-keymap de`)
+
+set $mod Mod4
+set $term foot
+set $menu fuzzel
+
+# Theme: AetherOS Dark Slate + Cyan
+output * bg #0f172a solid_color
+default_border pixel 2
+default_floating_border pixel 2
+gaps inner 6
+gaps outer 10
+
+client.focused          #38bdf8 #1e293b #f8fafc #7dd3fc #38bdf8
+client.focused_inactive #334155 #0f172a #cbd5e1 #334155 #334155
+client.unfocused        #1e293b #0f172a #94a3b8 #1e293b #1e293b
+client.urgent           #f43f5e #1e293b #f8fafc #f43f5e #f43f5e
+
+# Input defaults (touchpad + mouse)
+input type:touchpad {
+    tap enabled
+    natural_scroll enabled
+    dwt enabled
+}
+
+# Status bar (Waybar with Sway workspaces)
+bar {
+    swaybar_command waybar
+}
+
+# Core AetherOS bindings
+bindsym $mod+Return exec $term
+bindsym $mod+d exec $menu
+bindsym $mod+o exec $term --app-id aether-desk -e aether-desk
+bindsym $mod+Shift+o exec $term --app-id aether-operator -e aether-operator
+bindsym $mod+a exec $term --app-id aether-status -e aether-status
+bindsym $mod+h exec $term --app-id aether-hub -e aether-live-hub
+bindsym $mod+r exec $term --app-id aether-recover -e aether-recover
+bindsym $mod+Shift+u exec $term -e aether-up
+bindsym $mod+Shift+d exec $term -e aether-down
+bindsym $mod+q kill
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+e exec swaynag -t warning -m 'Exit AetherOS Wayland session?' -B 'Yes, exit' 'swaymsg exit'
+
+# Focus navigation
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Layout controls
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+space focus mode_toggle
+floating_modifier $mod normal
+
+# Workspaces
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+
+# Autostart Aether Desk so the desktop is immediately actionable
+exec $term --app-id aether-desk -e aether-desk

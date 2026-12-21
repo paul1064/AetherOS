@@ -20,6 +20,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
 from aether_core import (  # noqa: E402
     emit_event,
+    fetch_agent_states,
     fetch_pending_events,
     get_log_dir,
     init_event_bus,
@@ -31,6 +32,8 @@ from aether_core import (  # noqa: E402
     sleep_loop,
     write_agent_state,
 )
+
+_OFFLINE_FALLBACK_LOGGED = False
 
 
 def log(message: str) -> None:
@@ -71,7 +74,30 @@ def plan_offline_fallback(user_input: str) -> dict[str, object]:
     }
 
 
+def is_ollama_standby() -> bool:
+    try:
+        for row in fetch_agent_states():
+            if str(row["agent_name"]) == "ollama":
+                desired = str(row["desired_state"]).lower()
+                actual = str(row["actual_state"]).lower()
+                if desired == "optional" and actual in ("standby", "offline", "stopped", "disabled"):
+                    return True
+    except Exception:
+        return False
+    return False
+
+
+def _log_offline_fallback_once(detail: str) -> None:
+    global _OFFLINE_FALLBACK_LOGGED
+    if not _OFFLINE_FALLBACK_LOGGED:
+        _OFFLINE_FALLBACK_LOGGED = True
+        message = f"ollama_standby_offline_fallback: {detail}"
+        log(message)
+        record_system_event("orchestrator", "info", message)
+
+
 def handle_user_prompt(payload: dict) -> None:
+    global _OFFLINE_FALLBACK_LOGGED
     user_input = payload["text"]
     prompt = f"""
 You are the AetherOS orchestration brain.
@@ -91,33 +117,39 @@ Rules:
     cfg = load_config()
     offline_enabled = bool(cfg.ai.get("offline_fallback", True))
 
-    try:
-        result = ollama_generate(prompt)
-        log(f"model_output={result}")
+    if offline_enabled and is_ollama_standby():
+        _log_offline_fallback_once("ollama is in optional/standby state; routing directly to offline_fallback")
+        parsed = plan_offline_fallback(user_input)
+    else:
         try:
-            parsed = json.loads(result)
-        except json.JSONDecodeError:
-            parsed = {
-                "summary": "Model returned invalid JSON",
-                "intent": "unknown",
-                "suggested_command": "",
-                "reason": "Parsing failure",
-                "needs_confirmation": True,
-            }
-    except Exception as exc:
-        message = f"ollama_generate_failed: {exc}"
-        log(message)
-        record_system_event("orchestrator", "warning" if offline_enabled else "error", message)
-        if offline_enabled:
-            parsed = plan_offline_fallback(user_input)
-        else:
-            parsed = {
-                "summary": "Model unavailable",
-                "intent": "degraded",
-                "suggested_command": "",
-                "reason": message,
-                "needs_confirmation": True,
-            }
+            result = ollama_generate(prompt)
+            _OFFLINE_FALLBACK_LOGGED = False
+            log(f"model_output={result}")
+            try:
+                parsed = json.loads(result)
+            except json.JSONDecodeError:
+                parsed = {
+                    "summary": "Model returned invalid JSON",
+                    "intent": "unknown",
+                    "suggested_command": "",
+                    "reason": "Parsing failure",
+                    "needs_confirmation": True,
+                }
+        except Exception as exc:
+            message = f"ollama_generate_failed: {exc}"
+            if offline_enabled:
+                _log_offline_fallback_once(message)
+                parsed = plan_offline_fallback(user_input)
+            else:
+                log(message)
+                record_system_event("orchestrator", "error", message)
+                parsed = {
+                    "summary": "Model unavailable",
+                    "intent": "degraded",
+                    "suggested_command": "",
+                    "reason": message,
+                    "needs_confirmation": True,
+                }
 
     command = str(parsed.get("suggested_command", "")).strip()
     proposal_id = None

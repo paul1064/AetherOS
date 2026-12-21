@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
-import curses
+try:
+    import curses
+except ImportError:  # pragma: no cover - Windows without windows-curses
+    curses = None  # type: ignore[assignment]
 import textwrap
 import time
 from pathlib import Path
@@ -52,6 +55,50 @@ def safe_status() -> dict:
         return {"error": str(exc)}
 
 
+def normalize_agent_name(name: str) -> str:
+    normalized = str(name).strip()
+    if normalized.endswith(".service"):
+        normalized = normalized[: -len(".service")]
+    if normalized.startswith("aether-"):
+        normalized = normalized[len("aether-") :]
+    return normalized
+
+
+def deduplicate_agents(agents: list[dict]) -> list[dict]:
+    merged: dict[str, dict] = {}
+    for agent in agents:
+        raw_name = str(agent.get("agent_name", "")).strip()
+        if not raw_name:
+            continue
+        canonical = normalize_agent_name(raw_name)
+        is_canonical = raw_name == canonical
+        updated_at = str(agent.get("updated_at", ""))
+        candidate = {
+            **agent,
+            "agent_name": canonical,
+            "_is_canonical": is_canonical,
+            "_updated_at": updated_at,
+        }
+        existing = merged.get(canonical)
+        if existing is None:
+            merged[canonical] = candidate
+            continue
+        # Prefer newer updated_at; on tie prefer canonical short name (not .service unit)
+        if (candidate["_updated_at"], candidate["_is_canonical"]) > (
+            existing["_updated_at"],
+            existing["_is_canonical"],
+        ):
+            merged[canonical] = candidate
+
+    result: list[dict] = []
+    for key in sorted(merged.keys()):
+        row = dict(merged[key])
+        row.pop("_is_canonical", None)
+        row.pop("_updated_at", None)
+        result.append(row)
+    return result
+
+
 def lines_from_status(status: dict) -> list[str]:
     if "error" in status:
         return [f"API error: {status['error']}"]
@@ -60,7 +107,7 @@ def lines_from_status(status: dict) -> list[str]:
     lines.append("AetherOS Operator Console")
     lines.append("")
     lines.append("Agents")
-    for agent in status.get("agents", []):
+    for agent in deduplicate_agents(status.get("agents", [])):
         lines.append(
             f"  {agent['agent_name']}: desired={agent['desired_state']} actual={agent['actual_state']} updated={agent['updated_at']}"
         )
@@ -235,5 +282,14 @@ def main(stdscr: curses.window) -> int:
                 status = safe_status()
 
 
+def run_plain() -> int:
+    status = safe_status()
+    print("\n".join(lines_from_status(status)))
+    print("Operator TUI needs curses. Use: aether desk")
+    return 0
+
+
 if __name__ == "__main__":
+    if curses is None or not sys.stdout.isatty():
+        raise SystemExit(run_plain())
     raise SystemExit(curses.wrapper(main))

@@ -3,7 +3,8 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${SCRIPT_PATH}")" && pwd)"
 PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 if [[ -f /etc/aetheros/aether.env ]]; then
@@ -39,7 +40,7 @@ print_banner() {
   clear || true
   cat <<EOF
 ================================================================
-  AetherOS Live USB Hub  (v${version})
+  Aether Desk  (v${version})
 ================================================================
   Mode        : ${AETHER_MODE:-host} (${pers_state})
   Services    : ${active_count} aether-*.service units active
@@ -47,14 +48,16 @@ print_banner() {
   Network IP  : ${ip_addr}
   Credentials : user=aether  password=aether  (sudo enabled)
 ================================================================
-  [1] Operator Console (TUI)
-  [2] Health & Verification Check (aether verify)
-  [3] Natural Language Policy Shell (aether shell)
-  [4] System Tweaks & Privacy Audit (aether tweaks)
-  [5] Network Manager (nmtui / nmcli)
-  [6] Online Extras Setup (Ollama / Podman / Desktop)
-  [7] Safe Disk Installer (aetheros-install)
-  [8] Drop to Bash Shell
+  [1] Aether Desk
+  [2] Operator Console (TUI)
+  [3] Health & Verification Check (aether verify)
+  [4] Natural Language Policy Shell (aether shell)
+  [5] System Tweaks & Privacy Audit (aether tweaks)
+  [6] Network Manager (nmtui / nmcli)
+  [7] Online Extras Setup (Desktop / Keymap / Preseed / Ollama / Podman)
+  [8] Launch Wayland Desktop (aether-session)
+  [9] Safe Disk Installer (aetheros-install)
+  [b] Drop to Bash Shell
   [q] Exit Hub
 ================================================================
 EOF
@@ -76,22 +79,25 @@ main() {
     echo
     case "${choice}" in
       1)
-        "${PROJECT_ROOT}/bin/aether-operator" || true
+        "${PROJECT_ROOT}/bin/aether-desk" || true
         ;;
       2)
+        "${PROJECT_ROOT}/bin/aether-operator" || true
+        ;;
+      3)
         "${PROJECT_ROOT}/bin/aether-verify" || true
         echo
         read -r -p "Press Enter to continue..." _ || true
         ;;
-      3)
+      4)
         run_shell_prompt
         ;;
-      4)
+      5)
         "${PROJECT_ROOT}/bin/aether-tweaks" --status || true
         echo
         read -r -p "Press Enter to continue..." _ || true
         ;;
-      5)
+      6)
         if command -v nmtui >/dev/null 2>&1; then
           nmtui || true
         else
@@ -99,19 +105,41 @@ main() {
           read -r -p "Press Enter to continue..." _ || true
         fi
         ;;
-      6)
-        "${PROJECT_ROOT}/bin/aether-live-setup" --help || true
-        echo
-        read -r -p "Press Enter to continue..." _ || true
-        ;;
       7)
-        echo "To install AetherOS onto a disk, run manually with explicit target:"
-        echo "  sudo aetheros-install --root-mount /mnt/aether-target"
-        echo "  (or add --disk /dev/sdX --partition after backing up!)"
+        echo "Quick Setup Menu:"
+        echo "  [a] Install Wayland Desktop (Sway + Waybar + Foot + Fuzzel)"
+        echo "  [b] Set German Keyboard Layout (de / QWERTZ)"
+        echo "  [c] Apply Windows Installer Preseed (aetheros-preseed.env)"
+        echo "  [d] Install Ollama"
+        echo "  [e] Install Rootless Podman"
+        echo "  [?] Show full aether-live-setup --help"
+        read -r -n 1 -p "Setup choice: " sc || true
+        echo
+        case "${sc}" in
+          a|A) sudo "${PROJECT_ROOT}/bin/aether-live-setup" --install-desktop || true ;;
+          b|B) sudo "${PROJECT_ROOT}/bin/aether-live-setup" --set-keymap de || true ;;
+          c|C) sudo "${PROJECT_ROOT}/bin/aether-live-setup" --apply-preseed || true ;;
+          d|D) sudo "${PROJECT_ROOT}/bin/aether-live-setup" --install-ollama || true ;;
+          e|E) sudo "${PROJECT_ROOT}/bin/aether-live-setup" --install-podman || true ;;
+          *) "${PROJECT_ROOT}/bin/aether-live-setup" --help || true ;;
+        esac
         echo
         read -r -p "Press Enter to continue..." _ || true
         ;;
       8)
+        "${PROJECT_ROOT}/bin/aether-session" || true
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      9)
+        echo "AetherOS Overlay Installer (onto an existing mounted Debian 12 root):"
+        echo "  sudo aetheros-install --root-mount /mnt/aether-target"
+        echo "Note: --disk /dev/sdX --partition only creates a blank GPT/Btrfs skeleton"
+        echo "      (no debootstrap/kernel/GRUB yet) and requires --i-understand-experimental."
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      b|B)
         exec bash -l
         ;;
       q|Q)

@@ -7,11 +7,27 @@ export XDG_CURRENT_DESKTOP=AetherOS
 export XDG_SESSION_DESKTOP=AetherOS
 export XDG_SESSION_TYPE=wayland
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${SCRIPT_PATH}")" && pwd)"
 PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
+if [[ -f /etc/aetheros/aether.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/aether.env
+  set +a
+fi
+
+if [[ -f /etc/aetheros/keymap ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/keymap
+  set +a
+fi
+
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
-  dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE || true
+  dbus-update-activation-environment --systemd \
+    WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XKB_DEFAULT_LAYOUT || true
 fi
 
 if command -v Hyprland >/dev/null 2>&1; then
@@ -19,7 +35,23 @@ if command -v Hyprland >/dev/null 2>&1; then
 fi
 
 if command -v sway >/dev/null 2>&1; then
-  exec sway
+  SWAY_CFG="/etc/aetheros/sway.conf"
+  if [[ ! -f "${SWAY_CFG}" ]]; then
+    SWAY_CFG="${PROJECT_ROOT}/desktop/sway/config"
+  fi
+
+  SWAY_ARGS=()
+  if [[ -f "${SWAY_CFG}" ]]; then
+    SWAY_ARGS+=("-c" "${SWAY_CFG}")
+  fi
+
+  # Support NVIDIA/hybrid laptops without crashing when proprietary module is loaded
+  if [[ "${AETHER_SWAY_UNSUPPORTED_GPU:-0}" == "1" ]] || [[ -d /proc/driver/nvidia ]]; then
+    export WLR_NO_HARDWARE_CURSORS=1
+    SWAY_ARGS+=("--unsupported-gpu")
+  fi
+
+  exec sway "${SWAY_ARGS[@]}" "$@"
 fi
 
 echo "[ERROR] Neither Hyprland nor sway is installed. Run: sudo aether setup --install-desktop"

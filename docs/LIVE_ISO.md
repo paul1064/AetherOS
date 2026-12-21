@@ -14,7 +14,7 @@ Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live image focuse
 - **Password**: `aether`
 - **Privileges**: passwordless `sudo` enabled inside the live session.
 
-> **Note**: TTY1 autologins directly into `aether-live-hub`. Serial console (`ttyS0`) and SSH provide a standard login prompt.
+> **Security Note**: TTY1 autologins directly into `aether-live-hub`, and the serial console (`ttyS0`) provides a standard login prompt. Because the live credentials (`aether`/`aether` with passwordless `sudo`) are public, **SSH (`openssh-server` / `ssh.service`) is NOT installed and is disabled/masked by default** in the Live ISO. To opt into SSH inside a live session, change the password first (`passwd aether`), then explicitly install and enable it (`sudo apt-get install -y openssh-server && sudo systemctl unmask ssh && sudo systemctl enable --now ssh`).
 
 ## Build Profiles
 
@@ -57,11 +57,20 @@ sudo dd if=aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv
 sync
 ```
 
-### Windows
+### Windows (GUI Companion & USB Preparation)
 
+- **AetherOS Windows Companion GUI (`windows/AetherOS-Installer.bat`)**: Native zero-dependency PowerShell WPF GUI you can run while Windows is still running to back up folders (Robocopy), safely shrink a Windows partition for dual-boot (with 20 GB headroom guard + Dry-Run mode), pick desktop/keymap/Ollama/Podman presets without memorizing shell commands (`aetheros-preseed.env`), verify ISO SHA-256 checksums, and reboot into UEFI.
 - **Rufus**: select the ISO and write in **DD Image mode** (recommended for hybrid MBR/GPT live ISOs).
 - **BalenaEtcher**: select the ISO, choose the USB stick, and flash directly.
 - **Ventoy**: copy `aetheros-live-0.13.0-amd64.iso` onto your Ventoy USB partition.
+
+### Installing onto Disk (`aetheros-install`)
+
+- **Overlay install (supported)**: install Debian 12 onto your target partition first, mount it at `/mnt/aether-target`, and run:
+  ```bash
+  sudo aetheros-install --root-mount /mnt/aether-target
+  ```
+- **Disk layout skeleton (experimental)**: `--disk /dev/sdX --partition` only creates a blank GPT/Btrfs partition skeleton and copies `/opt/aetheros` (it does **not** run `debootstrap` or install a kernel/GRUB yet), and is guarded behind `--i-understand-experimental`.
 
 ### UEFI & Secure Boot
 
