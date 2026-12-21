@@ -1,79 +1,98 @@
 # AetherOS
 
-> **Status: Prototyp, nicht auf Produktivrechnern installieren.**
-> Der Container-Subagent (`containers/subagent-base`) ist derzeit ein Platzhalter, und es gibt aktuell keine automatisierten Tests im Repository.
+> **Status: Alpha / Prototype — do not install on production machines without a backup.**
+> The container subagent (`containers/subagent-base`) is still a base scaffold. Core live-mode behavior, API endpoints, and scripts are covered by `pytest` (`tests/`) and verified end-to-end in QEMU across `uefi-secureboot`, `uefi`, and `bios` boot modes.
 
-**An AI-Native Operating System Layer for Linux**
+**Local-First Agentic Linux OS Layer & Bootable Live USB ISO**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-AetherOS is an intelligent orchestration layer that transforms your Linux system into an AI-native operating environment. It provides autonomous agents, self-healing capabilities, semantic memory, and governance controls—accessible through a unified CLI, API, or terminal UI.
+AetherOS transforms Linux into an AI-native operating environment with autonomous agents, self-healing, semantic memory, and capability-based governance—accessible via a unified CLI, REST API, live control dashboard, or terminal UI.
+
+Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live USB image prioritizes minimalism, reversible tweaks, transparent health audits, and verifiable build provenance.
+
+## 💿 Bootable Live USB ISO (Quick Start)
+
+AetherOS ships a reproducible, hybrid **UEFI (Secure Boot via Debian signed shim) + Legacy BIOS** Live USB image built on Debian 12 (`bookworm`, `amd64`).
+
+- **Secure Boot ready:** uses Debian's Microsoft-UEFI-CA-signed chain (`shimx64.efi.signed` → `gcdx64.efi.signed` → signed `linux-image-amd64`), so laptops with locked BIOS settings can boot directly without disabling Secure Boot.
+- **Offline-capable live mode:** read-only OS payload in `/opt/aetheros` separated from writable state in `/var/lib/aetheros`, `/run/aetheros`, and `/var/log/aetheros`, with a built-in SQLite vector store and deterministic offline fallback planner.
+- **Live credentials:** `aether` / `aether` (passwordless `sudo`). TTY1 autologins into `aether-live-hub`.
+- **Live dashboard:** `http://127.0.0.1:8011/` (self-contained HTML, no external CDN dependencies).
+
+```bash
+# Build the hybrid Live USB ISO (Debian 12 amd64)
+sudo bash iso/build-iso.sh --profile minimal --output dist
+
+# Verify UEFI Secure Boot (Microsoft CA), standard UEFI, and Legacy BIOS in QEMU
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
+
+# Flash to USB (check /dev/sdX with lsblk first — all data on the drive is erased)
+sudo dd if=dist/aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for checksum verification, Windows flashing tools (Rufus DD mode, BalenaEtcher, Ventoy), optional USB persistence, and opt-in online extras (`aether setup`).
+
+You can also build and QEMU-verify `minimal` or `desktop` ISOs on demand via **Actions → `Build Bootable Live ISO`** (`.github/workflows/iso.yml`).
 
 ## 🌟 Key Features
 
-- **🤖 Multi-Agent Architecture**: Orchestrator, Executor, Meta Agent, Memory Curator, Self-Heal, and Resource agents working in concert
-- **🧠 Semantic Memory**: SQLite + ChromaDB + Knowledge Graph for persistent contextual awareness
-- **🔒 Governance & Audit**: Capability-based profiles with comprehensive audit logging
-- **♻️ Self-Healing**: Automatic detection and recovery from system anomalies
-- **📊 Resource Intelligence**: Real-time monitoring and optimization recommendations
-- **🎯 Local LLM Integration**: Native Ollama support for private, offline AI operations
-- **🐳 Container Support**: Rootless Podman subagents for isolated task execution
-- **🖥️ Wayland Desktop**: Hyprland integration with custom session management
+- **🤖 Multi-Agent Architecture**: Orchestrator, Executor, Meta Agent, Vector Memory, Memory Curator, Self-Heal, Resource, and Supervisor services
+- **🧠 Semantic Memory**: SQLite structured state + optional ChromaDB (with built-in SQLite vector fallback) + JSON knowledge graph
+- **🔒 Governance & Audit**: Deny-by-default capability profiles with explicit approval flow and audit logging
+- **♻️ Self-Healing**: Service health monitoring and bounded recovery (observe-only in live mode)
+- **📊 Resource Intelligence**: Periodic CPU, memory, and load sampling with pressure events
+- **🧰 Atlas-Inspired Live Tools**: `aether tweaks` (reversible profiles & privacy/persistence audit), `aether report --redact`, `aether verify --strict`, and `aether-live-hub`
+- **🎯 Optional Local LLM & Containers**: Opt-in Ollama and rootless Podman support (`aether setup`)
+- **🖥️ Wayland Desktop**: Hyprland session config with automatic `sway` fallback
 
 ## 🏗️ Architecture Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    Interface Layer                          │
-│  Operator Console (TUI) │ Unified CLI │ REST API │ Shell   │
+│  Live Hub │ Operator TUI │ Web Dashboard │ CLI │ REST API   │
 └─────────────────────────────────────────────────────────────┘
                               │
 ┌─────────────────────────────────────────────────────────────┐
 │                    Control Layer                            │
-│  Orchestrator │ Executor │ Meta Agent │ Governance         │
-│  Self-Heal    │ Resource │ API Server                      │
+│  Supervisor │ Orchestrator │ Executor │ Meta Agent          │
+│  Governance │ Self-Heal    │ Resource │ API Server          │
 └─────────────────────────────────────────────────────────────┘
                               │
 ┌─────────────────────────────────────────────────────────────┐
 │                    Memory Layer                             │
-│  SQLite (structured) │ ChromaDB (vectors) │ JSON (graph)   │
+│  SQLite (structured + vector fallback) │ ChromaDB │ Graph   │
 └─────────────────────────────────────────────────────────────┘
                               │
 ┌─────────────────────────────────────────────────────────────┐
-│                    Host Layer                               │
-│  systemd │ Ollama │ Podman │ Btrfs │ Hyprland │ Journal    │
+│                    Host / Live Layer                        │
+│  systemd │ Optional Ollama/Podman │ Btrfs │ Hyprland/Sway   │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for detailed architecture documentation.
 
-## 🚀 Quick Start
-
-### One-Command Installation
+## 🚀 Host Installation
 
 ```bash
-# Full system installation (recommended)
+# Full system installation on Ubuntu 24.04 / Debian 12
 sudo bash install.sh
 
 # Or step-by-step installation
 sudo bash bootstrap/prepare-base.sh
 sudo bash bootstrap/firstboot.sh
-sudo cp systemd/*.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now aether-*.service
+
+# Render portable systemd units directly (supports --root, --user, --mode live|host)
+sudo bash install/install-systemd-units.sh --root /opt/aetheros --user aether --mode host
 ```
 
 ### Starting the Stack
 
 ```bash
-# Start all services
 sudo bin/aether up
-
-# Check status
 bin/aether status
-
-# View operator console
 bin/aether operator
 ```
 
@@ -81,40 +100,42 @@ bin/aether operator
 
 | Command | Description |
 |---------|-------------|
-| `bin/aether status` | System health and service status |
-| `bin/aether verify` | Smoke tests for services and API |
-| `bin/aether report` | Export JSON diagnostic bundle |
-| `bin/aether recover` | Restart stack and generate recovery report |
-| `bin/aether models --list` | List available local LLM models |
+| `bin/aether status` | System health and agent state summary |
+| `bin/aether verify --strict` | Strict smoke check for core units, API, and state files (exits `1` if unhealthy) |
+| `bin/aether report --redact` | Export JSON diagnostic bundle with user/host/secret redaction |
+| `bin/aether recover` | Verify, restart stack, and export diagnostic report |
+| `bin/aether tweaks --status` | Inspect live mode, sysctl profile, privacy posture, and persistence |
+| `bin/aether hub` | Open interactive live USB hub menu |
+| `bin/aether setup --help` | Opt-in online setup for Ollama, Podman, Sway desktop, and ChromaDB |
+| `bin/aether shell "<prompt>"` | Submit request to the natural-language policy shell |
+| `bin/aether models --list` | List configured local LLM models |
 | `bin/aether models --pull <model>` | Download a model via Ollama |
 | `bin/aether governance --profiles` | Inspect capability profiles |
-| `bin/aether memory --search "<query>"` | Semantic memory search |
-| `bin/aether meta --submit --name <job>` | Submit meta-agent job |
+| `bin/aether governance --audit` | Inspect command execution audit log |
+| `bin/aether memory --search "<query>"` | Query curated long-term memory |
+| `bin/aether meta --submit --name <job> --prompt "<text>"` | Submit a meta-agent job |
 
 ## 📁 Project Structure
 
 ```
 AetherOS/
-├── bin/                    # Unified CLI and executables
-├── lib/                    # Core Python runtime (aether_core.py)
-├── agents/                 # Agent implementations
-│   ├── orchestrator.py
-│   ├── executor.py
-│   ├── meta_agent.py
-│   ├── memory_curator.py
-│   ├── self_heal.py
-│   └── resource_agent.py
-├── config/                 # YAML configurations
-│   ├── aether.yaml         # Main configuration
-│   ├── policy.yaml         # Governance policies
-│   └── models.yaml         # LLM model registry
-├── systemd/                # Service unit files
-├── bootstrap/              # Base provisioning scripts
-├── install/                # Installer and deployment tools
-├── containers/             # Podman container definitions
-├── desktop/                # Hyprland/Waybar configurations
-├── requirements/           # Python dependency manifests
-└── docs/                   # Documentation
+├── bin/                    # Unified CLI (aether), service launchers, and live tools
+├── lib/                    # Core runtime (aether_core.py), FastAPI app & dashboard, API client
+├── agents/
+│   ├── memory/             # memory_agent.py, memory_curator.py, vector_memory_agent.py
+│   └── meta/               # meta_agent.py (Podman or local live fallback)
+├── config/                 # aether.yaml, policy.yaml, models.yaml
+├── systemd/                # Portable systemd service & timer units (/opt/aetheros)
+├── bootstrap/              # Host base provisioning & firstboot scripts
+├── install/                # Disk/Btrfs helpers, desktop session & systemd unit installers
+├── iso/                    # Hybrid Secure Boot Live USB ISO builder & QEMU test harness
+├── containers/             # Podman Containerfiles & base subagent scaffold
+├── desktop/                # Hyprland/Waybar configs & Wayland session entry
+├── requirements/           # core.txt, live.txt (lean ISO), dev.txt
+├── tests/                  # pytest unit, API, agent, and script syntax tests
+├── .env.example            # Environment variable overrides for live/host separation
+└── docs/
+    ├── LIVE_ISO.md
     ├── ARCHITECTURE.md
     ├── RUNBOOK.md
     └── DEPLOYMENT_CHECKLIST.md
@@ -122,170 +143,69 @@ AetherOS/
 
 ## 🔧 Configuration
 
-### Environment Setup
-
 ```bash
-# Create local environment file
+# Create local .env from template
 bin/aether env
 
-# Edit configuration
+# Edit main configuration
 nano config/aether.yaml
 ```
 
-### Key Configuration Files
-
-- **`config/aether.yaml`**: Core runtime settings, paths, and service parameters
-- **`config/policy.yaml`**: Governance rules, capability profiles, and audit settings
+- **`config/aether.yaml`**: Core runtime settings, paths, API bind (`127.0.0.1:8011`), offline fallback
+- **`config/policy.yaml`**: Deny-by-default governance rules, source mappings, capability profiles
 - **`config/models.yaml`**: Ollama model registry with role assignments and pull policies
-
-## 🛠️ Operations Runbook
-
-For detailed operational procedures, see [`docs/RUNBOOK.md`](docs/RUNBOOK.md):
-
-```bash
-# Health checks
-bin/aether verify
-
-# Model management
-bin/aether models --refresh
-bin/aether models --pull qwen3-coder
-
-# Memory operations
-bin/aether memory --entities
-bin/aether memory --graph
-
-# Governance audit
-bin/aether governance --audit
-```
-
-## 🔐 Governance & Security
-
-AetherOS implements a capability-based governance model:
-
-- **Audit Logging**: All actions logged with timestamps and context
-- **Capability Profiles**: Define what agents can access and execute
-- **Policy Enforcement**: Runtime validation against security policies
-
-```bash
-# Inspect active profiles
-bin/aether governance --profiles
-
-# Review audit log
-bin/aether governance --audit
-```
-
-## 🧠 Memory System
-
-AetherOS maintains three complementary memory stores:
-
-1. **SQLite**: Structured facts, entities, and relationships
-2. **ChromaDB**: Vector embeddings for semantic search
-3. **Knowledge Graph**: JSON-based relationship mapping
-
-```bash
-# Search memory semantically
-bin/aether memory --search "orchestrator failure recovery"
-
-# List tracked entities
-bin/aether memory --entities
-
-# Export knowledge graph
-bin/aether memory --graph
-```
-
-## 🤖 Meta-Agent System
-
-Submit complex tasks to the meta-agent for decomposition into subagent jobs:
-
-```bash
-# Submit a meta-job
-bin/aether meta --submit --name planner --role analysis \
-  --prompt "Analyze system state and recommend optimizations"
-
-# List pending/completed jobs
-bin/aether meta --list
-```
+- **`.env.example`**: Override `AETHER_MODE`, `AETHER_DATA_DIR`, `AETHER_RUNTIME_DIR`, `AETHER_LOG_DIR`, and `AETHER_VECTOR_BACKEND`
 
 ## 🖥️ Desktop Integration
 
-AetherOS includes a custom Wayland session:
-
 ```bash
-# Install desktop session
+# Install Wayland session entry (uses Hyprland, falls back to sway if installed)
 sudo bash install/install-desktop-session.sh
 
-# Select "AetherOS" session at login screen
+# Or on the minimal Live USB ISO (online):
+sudo aether setup --install-desktop
+aether-session
 ```
 
-Configuration located in `desktop/hypr/` and `desktop/waybar/`.
+Configuration lives in `desktop/hypr/` and `desktop/waybar/`.
 
 ## 📦 Deployment Options
-
-### Full System Install
-```bash
-sudo bash install/install-aetheros.sh
-```
 
 ### Targeted Installation
 ```bash
 sudo bash install/install-aetheros.sh --root-mount /mnt/aether-target
 ```
 
-### Bootable Live USB ISO
-```bash
-# Build a hybrid UEFI (Secure Boot via Debian signed shim) + Legacy BIOS Live USB ISO
-sudo bash iso/build-iso.sh --profile minimal --output dist
-
-# Verify boot and AetherOS services inside QEMU (UEFI Secure Boot + UEFI + BIOS)
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
-```
-
-See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for USB flashing (`dd`, Rufus, BalenaEtcher, Ventoy), Secure Boot details, persistence setup, and online extras (`aether setup`).
-
 ### Container-Only Mode
 ```bash
-# Build agent containers
-cd containers && podman build -t aether-agent .
+podman build -t aether-memory -f containers/memory-service/Containerfile .
 ```
 
 See [`docs/DEPLOYMENT_CHECKLIST.md`](docs/DEPLOYMENT_CHECKLIST.md) for production deployment guidance.
-
-## 🔍 Verification & Diagnostics
-
-```bash
-# Comprehensive smoke test
-bin/aether verify
-
-# Export diagnostic bundle
-bin/aether report > diagnostics.json
-
-# Check individual services
-systemctl status aether-orchestrator
-journalctl -u aether-executor -f
-```
 
 ## 📚 Documentation
 
 | Document | Description |
 |----------|-------------|
-| [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) | Bootable hybrid USB Live ISO build, flashing, persistence, and verification |
+| [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) | Bootable hybrid Secure Boot Live USB ISO build, flashing, persistence, and verification |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture and component interactions |
 | [`docs/RUNBOOK.md`](docs/RUNBOOK.md) | Operational procedures and troubleshooting |
-| [`docs/DEPLOYMENT_CHECKLIST.md`](docs/DEPLOYMENT_CHECKLIST.md) | Production deployment validation |
+| [`docs/DEPLOYMENT_CHECKLIST.md`](docs/DEPLOYMENT_CHECKLIST.md) | Host deployment validation |
 | [`PROJECT_INDEX.md`](PROJECT_INDEX.md) | Complete entrypoint reference |
 
 ## 🧪 Development
 
 ```bash
-# Install dependencies
-pip install -r requirements/runtime.txt
+# Install dependencies (use live.txt for lean mode without ChromaDB)
+pip install -r requirements/core.txt
 pip install -r requirements/dev.txt
 
-# Run linting
-flake8 lib/ agents/ bin/
-
-# Test imports
-python -m py_compile lib/aether_core.py
+# Run tests, formatting, linting, and type checks
+pytest
+black --check lib/ agents/
+isort --check-only lib/ agents/
+flake8 lib/ agents/ --max-line-length=100 --extend-ignore=E203
+mypy lib/ agents/ --ignore-missing-imports
 ```
 
 ## 📄 License
@@ -305,7 +225,3 @@ MIT License — See [`LICENSE`](LICENSE) for details.
 - **Issues**: GitHub Issues tab
 - **Documentation**: `docs/` directory
 - **Quick Help**: `bin/aether --help`
-
----
-
-**AetherOS** — Transforming Linux into an intelligent, self-managing operating environment.

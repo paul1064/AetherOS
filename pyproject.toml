@@ -66,11 +66,11 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/aetheros/aetheros"
-Documentation = "https://github.com/aetheros/aetheros#readme"
-Repository = "https://github.com/aetheros/aetheros.git"
-Issues = "https://github.com/aetheros/aetheros/issues"
-Changelog = "https://github.com/aetheros/aetheros/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/paul1064/AetherOS"
+Documentation = "https://github.com/paul1064/AetherOS#readme"
+Repository = "https://github.com/paul1064/AetherOS.git"
+Issues = "https://github.com/paul1064/AetherOS/issues"
+Changelog = "https://github.com/paul1064/AetherOS/blob/main/CHANGELOG.md"
 "Security Advisories" = "https://github.com/paul1064/AetherOS/security/advisories"
 
 [tool.setuptools]
