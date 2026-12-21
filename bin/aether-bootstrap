@@ -5,87 +5,101 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 AETHER_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
-RUNTIME_DIR="${AETHER_ROOT}/runtime"
-LOG_FILE="${RUNTIME_DIR}/logs/bootstrap-runtime.log"
+export AETHER_ROOT
 
-mkdir -p "${RUNTIME_DIR}/logs" "${RUNTIME_DIR}/state" "${RUNTIME_DIR}/locks" "${RUNTIME_DIR}/sockets"
+if [[ -f /etc/aetheros/aether.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/aether.env
+  set +a
+fi
+
+if [[ -x "${AETHER_ROOT}/.venv/bin/python3" ]]; then
+  PYTHON_BIN="${AETHER_ROOT}/.venv/bin/python3"
+else
+  PYTHON_BIN="$(command -v python3)"
+fi
+
+MODE="${AETHER_MODE:-host}"
+LOG_DIR="${AETHER_LOG_DIR:-${AETHER_RUNTIME_DIR:+${AETHER_RUNTIME_DIR}/logs}}"
+if [[ -z "${LOG_DIR}" ]]; then
+  LOG_DIR="${AETHER_ROOT}/runtime/logs"
+fi
+mkdir -p "${LOG_DIR}"
+LOG_FILE="${LOG_DIR}/bootstrap-runtime.log"
 touch "${LOG_FILE}"
 
 log() {
   printf '%s %s\n' "[aether-bootstrap]" "$*" | tee -a "${LOG_FILE}"
 }
 
-ensure_paths() {
-  local paths=(
-    "${AETHER_ROOT}/data/sqlite"
-    "${AETHER_ROOT}/data/chroma"
-    "${AETHER_ROOT}/data/graph"
-    "${AETHER_ROOT}/runtime/sockets"
-    "${AETHER_ROOT}/runtime/state"
-    "${AETHER_ROOT}/runtime/logs"
-  )
+detect_capabilities() {
+  HAS_OLLAMA="no"
+  HAS_PODMAN="no"
+  HAS_BTRFS="no"
+  HAS_CHROMADB="no"
 
-  for p in "${paths[@]}"; do
-    mkdir -p "${p}"
-  done
-}
-
-check_binary() {
-  local bin="$1"
-  if ! command -v "${bin}" >/dev/null 2>&1; then
-    log "ERROR: required binary missing: ${bin}"
-    exit 1
+  command -v ollama >/dev/null 2>&1 && HAS_OLLAMA="yes"
+  command -v podman >/dev/null 2>&1 && HAS_PODMAN="yes"
+  if command -v findmnt >/dev/null 2>&1; then
+    [[ "$(findmnt -n -o FSTYPE / 2>/dev/null || true)" == "btrfs" ]] && HAS_BTRFS="yes"
   fi
-}
-
-check_services() {
-  if ! systemctl is-active --quiet ollama; then
-    log "Starting ollama service"
-    systemctl start ollama
+  if "${PYTHON_BIN}" -c "import chromadb" >/dev/null 2>&1; then
+    HAS_CHROMADB="yes"
   fi
+
+  log "mode=${MODE} ollama=${HAS_OLLAMA} podman=${HAS_PODMAN} btrfs=${HAS_BTRFS} chromadb=${HAS_CHROMADB}"
 }
 
-check_model() {
-  if ! ollama list | awk '{print $1}' | grep -qx 'qwen3-coder'; then
-    log "Primary model qwen3-coder not found locally"
-    log "Attempting model pull"
-    ollama pull qwen3-coder || log "WARN: model pull failed; continue for now"
-  else
-    log "Primary model qwen3-coder available"
-  fi
-}
+init_runtime_and_db() {
+  PYTHONPATH="${AETHER_ROOT}/lib" "${PYTHON_BIN}" - <<'PY'
+from pathlib import Path
+from aether_core import (
+    ensure_memory_graph,
+    get_log_dir,
+    init_event_bus,
+    is_live_mode,
+    load_config,
+    record_system_event,
+    vector_backend_name,
+    write_agent_state,
+)
 
-init_sqlite() {
-  local db="${AETHER_ROOT}/data/sqlite/aether.db"
-  sqlite3 "${db}" <<'SQL'
-CREATE TABLE IF NOT EXISTS system_events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ts DATETIME DEFAULT CURRENT_TIMESTAMP,
-  source TEXT NOT NULL,
-  level TEXT NOT NULL,
-  message TEXT NOT NULL
-);
+cfg = load_config()
+for section, key in (
+    ("runtime", "socket_dir"),
+    ("runtime", "state_dir"),
+    ("runtime", "lock_dir"),
+    ("runtime", "log_dir"),
+    ("multimodal", "screenshot_dir"),
+    ("multimodal", "voice_dir"),
+    ("meta_agent", "jobs_dir"),
+    ("meta_agent", "runs_dir"),
+):
+    value = cfg.raw.get(section, {}).get(key)
+    if value:
+        Path(value).mkdir(parents=True, exist_ok=True)
 
-CREATE TABLE IF NOT EXISTS agent_state (
-  agent_name TEXT PRIMARY KEY,
-  desired_state TEXT NOT NULL,
-  actual_state TEXT NOT NULL,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-SQL
-  log "SQLite bootstrap complete"
+cfg.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+get_log_dir()
+init_event_bus()
+graph_path = ensure_memory_graph()
+mode = "live" if is_live_mode() else "host"
+backend = vector_backend_name()
+write_agent_state("bootstrap", "running", "running")
+record_system_event(
+    "bootstrap",
+    "info",
+    f"bootstrap_complete mode={mode} vector_backend={backend} db={cfg.sqlite_path} graph={graph_path}",
+)
+print(f"initialized db={cfg.sqlite_path} graph={graph_path} mode={mode} vector_backend={backend}")
+PY
 }
 
 main() {
-  log "Bootstrap runtime starting"
-  check_binary systemctl
-  check_binary sqlite3
-  check_binary podman
-  check_binary ollama
-  ensure_paths
-  check_services
-  check_model
-  init_sqlite
+  log "Bootstrap runtime starting (root=${AETHER_ROOT})"
+  detect_capabilities
+  init_runtime_and_db | tee -a "${LOG_FILE}"
   log "Bootstrap runtime finished successfully"
 }
 

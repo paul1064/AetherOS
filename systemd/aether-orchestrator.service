@@ -1,21 +1,23 @@
 [Unit]
 Description=AetherOS Orchestrator
-After=network-online.target ollama.service aether-bootstrap.service
-Wants=network-online.target ollama.service
+After=network.target ollama.service aether-bootstrap.service
+Wants=network.target
 Requires=aether-bootstrap.service
 
 [Service]
-User=miqua
-Group=miqua
+User=aether
+Group=aether
 NoNewPrivileges=yes
 ProtectSystem=full
 PrivateTmp=yes
 Type=simple
-ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-orchestrator
+ExecStart=/opt/aetheros/bin/aether-orchestrator
+WorkingDirectory=/opt/aetheros
+EnvironmentFile=-/etc/aetheros/aether.env
+Environment="PATH=/opt/aetheros/.venv/bin:/opt/aetheros/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment=PYTHONPATH=/opt/aetheros/lib
 Restart=always
 RestartSec=3
-WorkingDirectory=/home/miqua/Desktop/AetherOS
-Environment=PYTHONPATH=/home/miqua/Desktop/AetherOS/lib
 StandardOutput=journal
 StandardError=journal
 

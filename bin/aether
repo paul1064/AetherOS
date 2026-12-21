@@ -6,6 +6,17 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
+if [[ -d "${PROJECT_ROOT}/.venv/bin" ]]; then
+  export PATH="${PROJECT_ROOT}/.venv/bin:${PATH}"
+fi
+
+if [[ -f /etc/aetheros/aether.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/aether.env
+  set +a
+fi
+
 usage() {
   cat <<'EOF'
 usage: aether <command> [args]
@@ -23,6 +34,10 @@ commands:
   models         model manager passthrough
   memory         memory query passthrough
   meta           meta-agent CLI passthrough
+  shell          natural language policy shell
+  tweaks         Atlas-inspired system tweaks & live audit
+  hub            open interactive live USB hub menu
+  setup          opt-in online setup for Ollama, Podman, Desktop, ChromaDB
   version        print version
   env            create local .env from example
 EOF
@@ -71,6 +86,18 @@ case "${cmd}" in
     ;;
   meta)
     exec "${PROJECT_ROOT}/bin/aether-meta" "$@"
+    ;;
+  shell)
+    exec "${PROJECT_ROOT}/bin/aether-shell" "$@"
+    ;;
+  tweaks)
+    exec "${PROJECT_ROOT}/bin/aether-tweaks" "$@"
+    ;;
+  hub)
+    exec "${PROJECT_ROOT}/bin/aether-live-hub" "$@"
+    ;;
+  setup)
+    exec "${PROJECT_ROOT}/bin/aether-live-setup" "$@"
     ;;
   version)
     exec "${PROJECT_ROOT}/bin/aether-version" "$@"

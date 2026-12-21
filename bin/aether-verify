@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
 
 def discover_project_root() -> Path:
     for candidate in Path(__file__).resolve().parents:
@@ -19,8 +21,14 @@ def discover_project_root() -> Path:
 PROJECT_ROOT = discover_project_root()
 sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
-from aether_core import load_config
-
+from aether_core import (  # noqa: E402
+    _config_path,
+    _policy_path,
+    is_live_mode,
+    load_config,
+    memory_graph_path,
+    vector_backend_name,
+)
 
 UNITS = [
     "aether-bootstrap.service",
@@ -37,14 +45,20 @@ UNITS = [
 
 
 def run_checked(command: list[str]) -> tuple[bool, str]:
-    proc = subprocess.run(command, text=True, capture_output=True, timeout=60)
+    try:
+        proc = subprocess.run(command, text=True, capture_output=True, timeout=60)
+    except Exception as exc:
+        return False, str(exc)
     output = (proc.stdout + "\n" + proc.stderr).strip()
     return proc.returncode == 0, output
 
 
 def unit_status(unit_name: str) -> dict[str, str]:
     ok, output = run_checked(["systemctl", "is-active", unit_name])
-    return {"unit": unit_name, "status": output.strip() if output else ("active" if ok else "unknown")}
+    return {
+        "unit": unit_name,
+        "status": output.strip() if output else ("active" if ok else "unknown"),
+    }
 
 
 def api_health() -> dict[str, str]:
@@ -55,11 +69,12 @@ def api_health() -> dict[str, str]:
 
 
 def file_checks() -> list[dict[str, str]]:
+    cfg = load_config()
     paths = [
-        PROJECT_ROOT / "config" / "aether.yaml",
-        PROJECT_ROOT / "config" / "policy.yaml",
-        PROJECT_ROOT / "data" / "sqlite" / "aether.db",
-        PROJECT_ROOT / "data" / "graph" / "memory_graph.json",
+        _config_path(),
+        _policy_path(),
+        cfg.sqlite_path,
+        memory_graph_path(),
     ]
     result: list[dict[str, str]] = []
     for path in paths:
@@ -67,25 +82,63 @@ def file_checks() -> list[dict[str, str]]:
     return result
 
 
+def persistence_status() -> dict[str, str]:
+    if not is_live_mode():
+        return {"mode": "host", "status": "persistent"}
+    mount_path = Path("/lib/live/mount/persistence")
+    if mount_path.exists():
+        return {"mode": "live", "status": "persistent-usb"}
+    return {"mode": "live", "status": "ephemeral-ram"}
+
+
+def optional_checks() -> dict[str, str]:
+    ok_btrfs, fs_type = run_checked(["findmnt", "-n", "-o", "FSTYPE", "/"])
+    return {
+        "ollama": "present" if shutil.which("ollama") else "absent",
+        "podman": "present" if shutil.which("podman") else "absent",
+        "btrfs": "present" if (ok_btrfs and fs_type.strip() == "btrfs") else "absent",
+    }
+
+
 def smoke_report() -> dict:
     return {
+        "mode": "live" if is_live_mode() else "host",
+        "vector_backend": vector_backend_name(),
+        "persistence": persistence_status(),
+        "optional": optional_checks(),
         "units": [unit_status(unit) for unit in UNITS],
         "api": api_health(),
         "files": file_checks(),
     }
 
 
+def is_core_healthy(report: dict) -> bool:
+    units_ok = all(row["status"] == "active" for row in report["units"])
+    api_ok = report["api"]["status"] == "ok"
+    files_ok = all(row["status"] == "present" for row in report["files"])
+    return units_ok and api_ok and files_ok
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="AetherOS smoke verification")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
 
     report = smoke_report()
+    healthy = is_core_healthy(report)
+    report["healthy"] = healthy
+
     if args.json:
         print(json.dumps(report, indent=2))
-        return 0
+        return 0 if (healthy or not args.strict) else 1
 
     print("AetherOS Verification")
+    print(f"Mode: {report['mode']} | Vector backend: {report['vector_backend']}")
+    print(f"Persistence: {report['persistence']['status']}")
+    print("Optional subsystems")
+    for key, value in report["optional"].items():
+        print(f"- {key}: {value}")
     print("Units")
     for row in report["units"]:
         print(f"- {row['unit']}: {row['status']}")
@@ -94,7 +147,8 @@ def main() -> int:
     print("Files")
     for row in report["files"]:
         print(f"- {row['path']}: {row['status']}")
-    return 0
+    print(f"Core healthy: {'yes' if healthy else 'no'}")
+    return 0 if (healthy or not args.strict) else 1
 
 
 if __name__ == "__main__":

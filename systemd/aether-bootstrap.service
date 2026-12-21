@@ -1,16 +1,20 @@
 [Unit]
 Description=AetherOS Bootstrap Runtime
-After=network-online.target ollama.service
-Wants=network-online.target ollama.service
+After=local-fs.target network.target
+Wants=network.target
 
 [Service]
-User=miqua
-Group=miqua
+User=aether
+Group=aether
 NoNewPrivileges=yes
 ProtectSystem=full
 PrivateTmp=yes
 Type=oneshot
-ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-bootstrap
+ExecStart=/opt/aetheros/bin/aether-bootstrap
+WorkingDirectory=/opt/aetheros
+EnvironmentFile=-/etc/aetheros/aether.env
+Environment="PATH=/opt/aetheros/.venv/bin:/opt/aetheros/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment=PYTHONPATH=/opt/aetheros/lib
 RemainAfterExit=yes
 StandardOutput=journal
 StandardError=journal

@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
 
 def discover_project_root() -> Path:
     for candidate in Path(__file__).resolve().parents:
@@ -19,11 +21,32 @@ def discover_project_root() -> Path:
 PROJECT_ROOT = discover_project_root()
 sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
-from aether_core import list_models, load_models_registry, record_audit, record_system_event, seed_model_registry, update_model_status
+from aether_core import (  # noqa: E402
+    is_live_mode,
+    list_models,
+    load_config,
+    load_models_registry,
+    record_audit,
+    record_system_event,
+    seed_model_registry,
+    update_model_status,
+    write_agent_state,
+)
+
+
+def ollama_available() -> bool:
+    return shutil.which("ollama") is not None
 
 
 def ollama_list_names() -> set[str]:
-    proc = subprocess.run(["ollama", "list"], text=True, capture_output=True, timeout=120)
+    if not ollama_available():
+        return set()
+    try:
+        proc = subprocess.run(["ollama", "list"], text=True, capture_output=True, timeout=120)
+    except Exception:
+        return set()
+    if proc.returncode != 0:
+        return set()
     output = proc.stdout.strip().splitlines()
     names: set[str] = set()
     for line in output[1:]:
@@ -37,16 +60,29 @@ def refresh_installed_models() -> list[dict]:
     seed_model_registry()
     installed = ollama_list_names()
     for row in list_models():
-        update_model_status(str(row["model_name"]), str(row["model_name"]) in installed, details_seen=False)
+        update_model_status(
+            str(row["model_name"]), str(row["model_name"]) in installed, details_seen=False
+        )
     return [dict(row) for row in list_models()]
 
 
 def pull_model(model_name: str) -> int:
-    proc = subprocess.run(["ollama", "pull", model_name], text=True, capture_output=True, timeout=7200)
+    if not ollama_available():
+        message = "ollama binary not installed; skipping model pull"
+        record_audit("model-manager", "pull_model", model_name, "skipped", message)
+        record_system_event("model-manager", "info", message)
+        print(message)
+        return 1
+
+    proc = subprocess.run(
+        ["ollama", "pull", model_name], text=True, capture_output=True, timeout=7200
+    )
     output = (proc.stdout + "\n" + proc.stderr).strip()
     ok = proc.returncode == 0
     update_model_status(model_name, ok)
-    record_audit("model-manager", "pull_model", model_name, "success" if ok else "failed", output[:1000])
+    record_audit(
+        "model-manager", "pull_model", model_name, "success" if ok else "failed", output[:1000]
+    )
     if ok:
         record_system_event("model-manager", "info", f"model pulled: {model_name}")
     else:
@@ -56,6 +92,20 @@ def pull_model(model_name: str) -> int:
 
 
 def seed_defaults() -> int:
+    seed_model_registry()
+    cfg = load_config()
+    auto_pull = bool(cfg.ai.get("auto_pull_enabled_models", False))
+    if is_live_mode() or not ollama_available() or not auto_pull:
+        reason = (
+            "live mode"
+            if is_live_mode()
+            else ("ollama unavailable" if not ollama_available() else "auto_pull disabled")
+        )
+        record_system_event("model-manager", "info", f"model registry seeded ({reason}; pull skipped)")
+        write_agent_state("models", "optional", "standby")
+        print(f"Seeded model registry ({reason}; skipping network model pull).")
+        return 0
+
     registry = load_models_registry().get("models", {})
     rc = 0
     for model_name, meta in registry.items():

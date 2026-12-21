@@ -19,6 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
 from aether_core import (
     emit_event,
+    get_log_dir,
     init_event_bus,
     load_config,
     record_resource_sample,
@@ -27,12 +28,10 @@ from aether_core import (
     write_agent_state,
 )
 
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "resource.log"
-
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "resource.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
 
 
@@ -85,6 +84,7 @@ def sample_resources() -> None:
 
 def main() -> None:
     init_event_bus()
+    write_agent_state("resource-intelligence", "running", "running")
     log("resource_agent_started")
     while True:
         try:

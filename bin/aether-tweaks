@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# MIT License
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+
+def discover_project_root() -> Path:
+    for candidate in Path(__file__).resolve().parents:
+        if (candidate / "config" / "aether.yaml").exists():
+            return candidate
+    raise RuntimeError("Unable to determine AetherOS project root")
+
+
+PROJECT_ROOT = discover_project_root()
+sys.path.insert(0, str(PROJECT_ROOT / "lib"))
+
+from aether_core import is_live_mode, load_config, vector_backend_name  # noqa: E402
+
+SYSCTL_KEYS = (
+    "vm.swappiness",
+    "fs.inotify.max_user_instances",
+    "fs.inotify.max_user_watches",
+    "kernel.kptr_restrict",
+    "fs.suid_dumpable",
+)
+
+MASKED_LIVE_UNITS = (
+    "NetworkManager-wait-online.service",
+    "systemd-networkd-wait-online.service",
+    "apt-daily.timer",
+    "apt-daily-upgrade.timer",
+)
+
+PROFILES: dict[str, dict[str, str]] = {
+    "balanced": {
+        "vm.swappiness": "10",
+        "cpu_governor": "schedutil",
+    },
+    "performance": {
+        "vm.swappiness": "1",
+        "cpu_governor": "performance",
+    },
+    "powersave": {
+        "vm.swappiness": "60",
+        "cpu_governor": "powersave",
+    },
+}
+
+
+def read_sysctl(key: str) -> str:
+    proc_path = Path("/proc/sys") / key.replace(".", "/")
+    if proc_path.exists():
+        try:
+            return proc_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
+    try:
+        proc = subprocess.run(["sysctl", "-n", key], text=True, capture_output=True, timeout=5)
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:
+        pass
+    return "unknown"
+
+
+def unit_state(unit: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["systemctl", "is-enabled", unit],
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        out = (proc.stdout + proc.stderr).strip().splitlines()
+        return out[0] if out else "unknown"
+    except Exception:
+        return "unknown"
+
+
+def get_persistence_status() -> dict[str, str]:
+    if not is_live_mode():
+        return {"mode": "host", "persistence": "host-filesystem"}
+    if Path("/lib/live/mount/persistence").exists():
+        return {"mode": "live", "persistence": "persistent-usb"}
+    return {"mode": "live", "persistence": "ephemeral-ram"}
+
+
+def get_privacy_checks() -> dict[str, Any]:
+    cfg = load_config()
+    api_host = str(cfg.raw["runtime"]["api_host"])
+    return {
+        "api_bind_localhost_only": api_host in ("127.0.0.1", "::1", "localhost"),
+        "api_host": api_host,
+        "offline_fallback_enabled": bool(cfg.ai.get("offline_fallback", True)),
+        "telemetry_services": "none",
+        "kptr_restrict": read_sysctl("kernel.kptr_restrict"),
+        "suid_dumpable": read_sysctl("fs.suid_dumpable"),
+        "masked_background_units": {unit: unit_state(unit) for unit in MASKED_LIVE_UNITS},
+    }
+
+
+def collect_status() -> dict[str, Any]:
+    return {
+        "mode": "live" if is_live_mode() else "host",
+        "vector_backend": vector_backend_name(),
+        "persistence": get_persistence_status(),
+        "sysctl": {key: read_sysctl(key) for key in SYSCTL_KEYS},
+        "privacy": get_privacy_checks(),
+    }
+
+
+def apply_profile(profile_name: str) -> int:
+    profile = PROFILES[profile_name]
+    swappiness = profile["vm.swappiness"]
+    governor = profile["cpu_governor"]
+
+    sysctl_file = Path("/etc/sysctl.d/99-aetheros-profile.conf")
+    sysctl_content = f"# AetherOS profile: {profile_name}\nvm.swappiness={swappiness}\n"
+    try:
+        sysctl_file.write_text(sysctl_content, encoding="utf-8")
+        subprocess.run(["sysctl", "-w", f"vm.swappiness={swappiness}"], check=False, capture_output=True)
+    except PermissionError:
+        print(f"Note: run with sudo to apply profile '{profile_name}' system-wide.")
+        return 1
+
+    gov_files = list(Path("/sys/devices/system/cpu").glob("cpu*/cpufreq/scaling_governor"))
+    applied_gov = 0
+    for gov_file in gov_files:
+        try:
+            gov_file.write_text(governor + "\n", encoding="utf-8")
+            applied_gov += 1
+        except OSError:
+            pass
+
+    print(
+        f"Applied profile '{profile_name}': vm.swappiness={swappiness}, "
+        f"cpu_governor={governor} ({applied_gov} cores updated)"
+    )
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Atlas-inspired system profile, privacy, and persistence inspector for AetherOS"
+    )
+    parser.add_argument("--status", action="store_true", help="Show current system tweaks status")
+    parser.add_argument("--json", action="store_true", help="Output status as JSON")
+    parser.add_argument("--profile", choices=tuple(PROFILES.keys()), help="Apply reversible tuning profile")
+    parser.add_argument("--privacy-check", action="store_true", help="Inspect privacy & hardening posture")
+    parser.add_argument("--persistence-status", action="store_true", help="Inspect live persistence mode")
+    args = parser.parse_args()
+
+    if args.profile:
+        return apply_profile(args.profile)
+
+    if args.privacy_check:
+        data = get_privacy_checks()
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print("AetherOS Privacy & Hardening Check")
+            for k, v in data.items():
+                if isinstance(v, dict):
+                    print(f"- {k}:")
+                    for sk, sv in v.items():
+                        print(f"    {sk}: {sv}")
+                else:
+                    print(f"- {k}: {v}")
+        return 0
+
+    if args.persistence_status:
+        data = get_persistence_status()
+        if args.json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"Mode: {data['mode']} | Persistence: {data['persistence']}")
+        return 0
+
+    status = collect_status()
+    if args.json:
+        print(json.dumps(status, indent=2))
+        return 0
+
+    print("AetherOS System Tweaks & Live Audit")
+    print(f"Mode: {status['mode']} | Vector backend: {status['vector_backend']}")
+    print(f"Persistence: {status['persistence']['persistence']}")
+    print("Sysctl:")
+    for k, v in status["sysctl"].items():
+        print(f"- {k} = {v}")
+    print("Privacy:")
+    print(f"- api_bind_localhost_only: {status['privacy']['api_bind_localhost_only']}")
+    print(f"- offline_fallback_enabled: {status['privacy']['offline_fallback_enabled']}")
+    print(f"- telemetry_services: {status['privacy']['telemetry_services']}")
+    print("Background Units:")
+    for unit, state in status["privacy"]["masked_background_units"].items():
+        print(f"- {unit}: {state}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

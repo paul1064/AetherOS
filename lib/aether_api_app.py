@@ -10,10 +10,7 @@ import secrets
 import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
-
-from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from typing import Any, cast
 
 from aether_core import (
     AETHER_ROOT,
@@ -21,27 +18,32 @@ from aether_core import (
     create_meta_job,
     emit_event,
     fetch_agent_states,
-    fetch_model,
     fetch_meta_job,
     fetch_meta_jobs,
+    fetch_model,
     fetch_proposal,
-    list_entities,
-    list_governance_profiles,
-    list_models,
+    is_live_mode,
     latest_plan,
     latest_proposal,
     latest_resource_sample,
-    load_memory_graph,
+    list_entities,
+    list_governance_profiles,
+    list_models,
     load_config,
+    load_memory_graph,
     recent_audit,
-    recent_long_term_memories,
     recent_events,
+    recent_long_term_memories,
     recent_remediations,
     recent_system_events,
     reject_proposal,
     search_long_term_memory,
     update_governance_profile,
+    vector_backend_name,
 )
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
 
 def api_token_path() -> Path:
@@ -94,7 +96,180 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AetherOS Local Control API", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="AetherOS Local Control API", version="0.13.0", lifespan=lifespan)
+
+LIVE_DASHBOARD_HTML = """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AetherOS Live Control Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    .badge { padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; }
+    .ok { background: rgba(34,197,94,.18); color: var(--ok); }
+    .warn { background: rgba(245,158,11,.18); color: var(--warn); }
+    .err { background: rgba(239,68,68,.18); color: var(--err); }
+    pre { margin: 0; white-space: pre-wrap; font-size: 0.78rem; color: var(--muted); }
+    button {
+      background: var(--card);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>AetherOS Live Control Dashboard</h1>
+      <div class="meta" id="meta">Loading runtime state...</div>
+    </div>
+    <button onclick="refresh()">Refresh</button>
+  </header>
+  <main class="grid">
+    <section class="card">
+      <h2>System Verify</h2>
+      <div id="verify">Loading...</div>
+    </section>
+    <section class="card">
+      <h2>Agents</h2>
+      <table id="agents"><tr><th>Agent</th><th>Desired</th><th>Actual</th></tr></table>
+    </section>
+    <section class="card">
+      <h2>Models</h2>
+      <table id="models"><tr><th>Model</th><th>Role</th><th>Installed</th></tr></table>
+    </section>
+    <section class="card">
+      <h2>Governance Profiles</h2>
+      <table id="gov"><tr><th>Source</th><th>Profile</th></tr></table>
+    </section>
+    <section class="card">
+      <h2>Latest Plan &amp; Proposal</h2>
+      <pre id="plan">Loading...</pre>
+    </section>
+    <section class="card">
+      <h2>Release Manifest</h2>
+      <pre id="manifest">Loading...</pre>
+    </section>
+  </main>
+  <script>
+    function badge(val) {
+      const v = String(val || "").toLowerCase();
+      const cls = ["ok", "active", "running", "present", "true"].includes(v)
+        ? "ok"
+        : (["standby", "starting", "optional", "absent", "false"].includes(v) ? "warn" : "err");
+      return `<span class="badge ${cls}">${v}</span>`;
+    }
+    async function getJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      return res.json();
+    }
+    async function refresh() {
+      try {
+        const [status, manifest, models, gov, verify] = await Promise.all([
+          getJson("/status"),
+          getJson("/release/manifest"),
+          getJson("/models"),
+          getJson("/governance/profiles"),
+          getJson("/verify").catch(() => null),
+        ]);
+        document.getElementById("manifest").textContent = JSON.stringify(manifest, null, 2);
+        const mode = verify ? verify.mode : "unknown";
+        const vec = verify ? verify.vector_backend : "unknown";
+        document.getElementById("meta").textContent = `mode=${mode} | vector=${vec}`;
+        if (verify) {
+          document.getElementById("verify").innerHTML =
+            `Core healthy: ${badge(verify.healthy)}<br>` +
+            `API: ${badge(verify.api.status)}<br>` +
+            `Persistence: ${badge(verify.persistence.status)}`;
+        } else {
+          document.getElementById("verify").textContent = "Verification endpoint unavailable";
+        }
+        document.getElementById("agents").innerHTML =
+          "<tr><th>Agent</th><th>Desired</th><th>Actual</th></tr>" +
+          status.agents.map(
+            a => `<tr><td>${a.agent_name}</td><td>${a.desired_state}</td>` +
+                 `<td>${badge(a.actual_state)}</td></tr>`
+          ).join("");
+        document.getElementById("models").innerHTML =
+          "<tr><th>Model</th><th>Role</th><th>Installed</th></tr>" +
+          models.map(
+            m => `<tr><td>${m.model_name}</td><td>${m.role}</td>` +
+                 `<td>${badge(Boolean(m.installed))}</td></tr>`
+          ).join("");
+        document.getElementById("gov").innerHTML =
+          "<tr><th>Source</th><th>Profile</th></tr>" +
+          gov.map(
+            g => `<tr><td>${g.source_name}</td><td>${g.capability_profile}</td></tr>`
+          ).join("");
+        document.getElementById("plan").textContent = JSON.stringify({
+          latest_plan: status.latest_plan,
+          latest_proposal: status.latest_proposal,
+        }, null, 2);
+      } catch (err) {
+        document.getElementById("meta").textContent = "Error: " + err.message;
+      }
+    }
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
+"""
 
 
 class SubmitPromptRequest(BaseModel):
@@ -134,9 +309,18 @@ def row_to_dict(row: Any) -> dict[str, Any] | None:
     return dict(row) if row is not None else None
 
 
+@app.get("/", response_class=HTMLResponse)
+def dashboard() -> str:
+    return LIVE_DASHBOARD_HTML
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "mode": "live" if is_live_mode() else "host",
+        "vector_backend": vector_backend_name(),
+    }
 
 
 @app.get("/status")
@@ -359,7 +543,7 @@ def verify() -> dict[str, Any]:
     if result.returncode != 0:
         error_detail = output or "verification failed"
         raise HTTPException(status_code=500, detail=error_detail)
-    return json.loads(output)
+    return cast(dict[str, Any], json.loads(output))
 
 
 @app.post("/reports/export", dependencies=[Depends(require_api_token)])
@@ -382,4 +566,4 @@ def release_manifest() -> dict[str, Any]:
     manifest_path = AETHER_ROOT / "RELEASE_MANIFEST.json"
     if not manifest_path.exists():
         raise HTTPException(status_code=404, detail="release manifest not found")
-    return json.loads(manifest_path.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], json.loads(manifest_path.read_text(encoding="utf-8")))

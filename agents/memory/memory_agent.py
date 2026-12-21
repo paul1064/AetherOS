@@ -24,8 +24,7 @@ def connect() -> sqlite3.Connection:
 
 
 def ensure_tables(db: sqlite3.Connection) -> None:
-    db.execute(
-        """
+    db.execute("""
         CREATE TABLE IF NOT EXISTS memory_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ts DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -33,22 +32,19 @@ def ensure_tables(db: sqlite3.Connection) -> None:
             content TEXT NOT NULL,
             source TEXT NOT NULL
         )
-        """
-    )
+        """)
     db.commit()
 
 
 def ingest_recent_events(db: sqlite3.Connection) -> int:
-    rows = db.execute(
-        """
+    rows = db.execute("""
         SELECT id, payload_json, source, event_type
         FROM event_bus
         WHERE event_type IN ('user.prompt.received',
                              'orchestrator.plan.created')
         ORDER BY id DESC
         LIMIT 20
-        """
-    ).fetchall()
+        """).fetchall()
 
     inserted = 0
     for row in rows:

@@ -4,17 +4,19 @@ After=aether-bootstrap.service aether-orchestrator.service
 Requires=aether-bootstrap.service
 
 [Service]
-User=miqua
-Group=miqua
+User=aether
+Group=aether
 NoNewPrivileges=yes
 ProtectSystem=full
 PrivateTmp=yes
 Type=simple
-ExecStart=/home/miqua/Desktop/AetherOS/bin/aether-selfheal
+ExecStart=/opt/aetheros/bin/aether-selfheal
+WorkingDirectory=/opt/aetheros
+EnvironmentFile=-/etc/aetheros/aether.env
+Environment="PATH=/opt/aetheros/.venv/bin:/opt/aetheros/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment=PYTHONPATH=/opt/aetheros/lib
 Restart=always
 RestartSec=5
-WorkingDirectory=/home/miqua/Desktop/AetherOS
-Environment=PYTHONPATH=/home/miqua/Desktop/AetherOS/lib
 StandardOutput=journal
 StandardError=journal
 

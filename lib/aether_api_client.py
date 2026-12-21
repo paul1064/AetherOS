@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import requests
-
 from aether_core import load_config
 
 
@@ -19,7 +18,7 @@ def api_base_url() -> str:
 def api_get(path: str) -> dict[str, Any] | list[dict[str, Any]]:
     response = requests.get(f"{api_base_url()}{path}", timeout=30)
     response.raise_for_status()
-    return response.json()
+    return cast(dict[str, Any] | list[dict[str, Any]], response.json())
 
 
 def load_api_token() -> str:
@@ -36,4 +35,4 @@ def api_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     response = requests.post(url, json=payload, headers=headers, timeout=60)
     response.raise_for_status()
-    return response.json()
+    return cast(dict[str, Any], response.json())

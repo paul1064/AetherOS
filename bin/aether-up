@@ -3,6 +3,13 @@
 
 set -euo pipefail
 
+if [[ -f /etc/aetheros/aether.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/aether.env
+  set +a
+fi
+
 SERVICES=(
   aether-bootstrap.service
   aether-supervisor.service
@@ -20,6 +27,14 @@ SERVICES=(
 systemctl daemon-reload
 systemctl enable "${SERVICES[@]}"
 systemctl restart "${SERVICES[@]}"
-systemctl restart aether-snapshot.timer
+
+ROOT_FSTYPE=""
+if command -v findmnt >/dev/null 2>&1; then
+  ROOT_FSTYPE="$(findmnt -n -o FSTYPE / 2>/dev/null || true)"
+fi
+
+if [[ "${AETHER_MODE:-host}" != "live" && "${ROOT_FSTYPE}" == "btrfs" ]]; then
+  systemctl restart aether-snapshot.timer
+fi
 
 echo "AetherOS started"

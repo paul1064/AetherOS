@@ -73,11 +73,6 @@ Issues = "https://github.com/aetheros/aetheros/issues"
 Changelog = "https://github.com/aetheros/aetheros/blob/main/CHANGELOG.md"
 "Security Advisories" = "https://github.com/paul1064/AetherOS/security/advisories"
 
-[project.scripts]
-aether = "bin.aether:main"
-aether-api = "bin.aether-api:main"
-aether-shell = "bin.aether-shell:main"
-
 [tool.setuptools]
 packages = ["lib", "agents"]
 package-dir = {"" = "."}

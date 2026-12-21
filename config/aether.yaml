@@ -5,7 +5,8 @@ system:
   license: "MIT"
 
 runtime:
-  user: "miqua"
+  user: "aether"
+  mode: "host"
   socket_dir: "runtime/sockets"
   state_dir: "runtime/state"
   lock_dir: "runtime/locks"
@@ -25,6 +26,7 @@ ai:
   speech_to_text_model: ""
   registry_file: "config/models.yaml"
   auto_pull_enabled_models: true
+  offline_fallback: true
 
 agents:
   supervisor:

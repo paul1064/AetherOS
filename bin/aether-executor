@@ -20,20 +20,20 @@ from aether_core import (
     command_allowed_for_source,
     emit_event,
     fetch_ready_proposals,
+    get_log_dir,
     init_event_bus,
     mark_proposal_executed,
     record_audit,
     record_system_event,
     run_command,
     sleep_loop,
+    write_agent_state,
 )
-
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "executor.log"
 
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "executor.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
 
 
@@ -70,14 +70,17 @@ def execute_ready_proposals() -> None:
 
 def main() -> None:
     init_event_bus()
+    write_agent_state("executor", "running", "running")
     log("executor_started")
     while True:
         try:
             execute_ready_proposals()
+            write_agent_state("executor", "running", "running")
         except Exception as exc:
             message = f"executor_cycle_failed: {exc}"
             log(message)
             record_system_event("executor", "error", message)
+            write_agent_state("executor", "running", "degraded")
         sleep_loop(2)
 
 

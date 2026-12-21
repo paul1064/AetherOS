@@ -7,12 +7,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 TARGET_MOUNT=""
 TARGET_DISK=""
-TARGET_USER="${SUDO_USER:-miqua}"
+TARGET_USER="${SUDO_USER:-aether}"
 DO_PARTITION="false"
 
 usage() {
   cat <<'EOF'
-usage: install-aetheros.sh --root-mount /mnt/aether-target [--disk /dev/nvme0n1] [--partition]
+usage: install-aetheros.sh --root-mount /mnt/aether-target [--disk /dev/nvme0n1] [--partition] [--user aether]
 
 Modes:
 - existing mounted target root: provide --root-mount only
@@ -72,26 +72,27 @@ if [[ "${DO_PARTITION}" == "true" ]]; then
   bash "${PROJECT_ROOT}/install/btrfs-layout.sh" --root-part "${ROOT_PART}" --mount "${TARGET_MOUNT}"
 fi
 
-mkdir -p "${TARGET_MOUNT}/home/${TARGET_USER}/Desktop"
+TARGET_INSTALL_DIR="${TARGET_MOUNT}/opt/aetheros"
+mkdir -p "${TARGET_INSTALL_DIR}"
 rsync -a --delete \
+  --exclude '.git' \
   --exclude '.venv' \
+  --exclude 'dist' \
+  --exclude 'iso/work' \
   --exclude 'runtime/logs/*' \
   "${PROJECT_ROOT}/" \
-  "${TARGET_MOUNT}/home/${TARGET_USER}/Desktop/AetherOS/"
+  "${TARGET_INSTALL_DIR}/"
 
-chroot "${TARGET_MOUNT}" /bin/bash -lc "chown -R ${TARGET_USER}:${TARGET_USER} /home/${TARGET_USER}/Desktop/AetherOS"
+chroot "${TARGET_MOUNT}" /bin/bash -lc "chown -R ${TARGET_USER}:${TARGET_USER} /opt/aetheros"
 
-cat > "${TARGET_MOUNT}/home/${TARGET_USER}/Desktop/AetherOS/install/POST_INSTALL.txt" <<EOF
-AetherOS project copied successfully.
+cat > "${TARGET_INSTALL_DIR}/install/POST_INSTALL.txt" <<EOF
+AetherOS project copied successfully to /opt/aetheros.
 
 Next steps inside the target system:
-1. sudo bash /home/${TARGET_USER}/Desktop/AetherOS/bootstrap/prepare-base.sh
-2. sudo bash /home/${TARGET_USER}/Desktop/AetherOS/bootstrap/firstboot.sh
-3. sudo cp /home/${TARGET_USER}/Desktop/AetherOS/systemd/*.service /etc/systemd/system/
-4. sudo systemctl daemon-reload
-5. sudo systemctl enable aether-bootstrap.service aether-supervisor.service aether-orchestrator.service aether-executor.service aether-vector-memory.service aether-selfheal.service aether-resource.service aether-api.service
-6. sudo systemctl restart aether-bootstrap.service aether-supervisor.service aether-orchestrator.service aether-executor.service aether-vector-memory.service aether-selfheal.service aether-resource.service aether-api.service
+1. sudo bash /opt/aetheros/bootstrap/prepare-base.sh
+2. sudo bash /opt/aetheros/bootstrap/firstboot.sh
+3. Or render units directly: sudo bash /opt/aetheros/install/install-systemd-units.sh --root /opt/aetheros --user ${TARGET_USER} --mode host
 EOF
 
-echo "[INFO] AetherOS payload copied to ${TARGET_MOUNT}/home/${TARGET_USER}/Desktop/AetherOS"
-echo "[INFO] Post-install instructions written to install/POST_INSTALL.txt"
+echo "[INFO] AetherOS payload copied to ${TARGET_INSTALL_DIR}"
+echo "[INFO] Post-install instructions written to ${TARGET_INSTALL_DIR}/install/POST_INSTALL.txt"
