@@ -38,6 +38,18 @@ def find_ovmf_files() -> tuple[str, str]:
     raise FileNotFoundError("Could not locate OVMF_CODE / OVMF_VARS firmware images.")
 
 
+def find_ovmf_secboot_files() -> tuple[str, str]:
+    candidates = [
+        ("/usr/share/OVMF/OVMF_CODE_4M.ms.fd", "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"),
+        ("/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"),
+        ("/usr/share/OVMF/OVMF_CODE.secboot.fd", "/usr/share/OVMF/OVMF_VARS.ms.fd"),
+    ]
+    for code, vars_file in candidates:
+        if os.path.exists(code) and os.path.exists(vars_file):
+            return code, vars_file
+    raise FileNotFoundError("Could not locate Microsoft-CA Secure Boot OVMF firmware images.")
+
+
 def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list[str]:
     base = [
         "qemu-system-x86_64",
@@ -54,6 +66,28 @@ def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list
         "-monitor",
         "none",
     ]
+    if mode == "uefi-secureboot":
+        ovmf_code, _ = find_ovmf_secboot_files()
+        assert ovmf_vars_copy is not None
+        return [
+            *base,
+            "-machine",
+            "q35,smm=on",
+            "-global",
+            "driver=cfi.pflash01,property=secure,value=on",
+            "-global",
+            "ICH9-LPC.disable_s3=1",
+            "-drive",
+            f"if=pflash,format=raw,unit=0,readonly=on,file={ovmf_code}",
+            "-drive",
+            f"if=pflash,format=raw,unit=1,file={ovmf_vars_copy}",
+            "-device",
+            "qemu-xhci,id=xhci",
+            "-drive",
+            f"if=none,id=usbstick,file={iso_path},format=raw,readonly=on",
+            "-device",
+            "usb-storage,bus=xhci.0,drive=usbstick,removable=on",
+        ]
     if mode == "uefi":
         ovmf_code, _ = find_ovmf_files()
         assert ovmf_vars_copy is not None
@@ -180,7 +214,11 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
     }
     session: SerialSession | None = None
     try:
-        if mode == "uefi":
+        if mode == "uefi-secureboot":
+            _, vars_src = find_ovmf_secboot_files()
+            ovmf_vars_copy = os.path.join(temp_dir, "OVMF_VARS.fd")
+            shutil.copyfile(vars_src, ovmf_vars_copy)
+        elif mode == "uefi":
             _, vars_src = find_ovmf_files()
             ovmf_vars_copy = os.path.join(temp_dir, "OVMF_VARS.fd")
             shutil.copyfile(vars_src, ovmf_vars_copy)
@@ -201,10 +239,10 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             raise RuntimeError("Timed out waiting for shell prompt after login")
         result["checks"]["login"] = {"ok": True}
 
-        # Give aether-api / aether-live-ready a moment if still finishing startup
+        # Give aether-api / aether-live-ready time to bind under QEMU TCG + SMM overhead
         session.run_cmd(
-            "for i in $(seq 1 40); do curl -sf http://127.0.0.1:8011/healthz >/dev/null && break; sleep 1; done",
-            timeout=60.0,
+            "for i in $(seq 1 90); do curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null && break; sleep 1; done; curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null",
+            timeout=120.0,
         )
 
         checks = [
@@ -215,6 +253,15 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             ("api_dashboard", "curl -sf http://127.0.0.1:8011/", lambda rc, out: rc == 0 and "AetherOS Live Control Dashboard" in out),
             ("tweaks_status", "aether tweaks --status", lambda rc, out: rc == 0 and "Mode: live" in out and "vm.swappiness = 10" in out),
         ]
+        if mode == "uefi-secureboot":
+            checks.insert(
+                0,
+                (
+                    "secure_boot_enabled",
+                    "mokutil --sb-state",
+                    lambda rc, out: rc == 0 and "SecureBoot enabled" in out,
+                ),
+            )
         for name, cmd_str, predicate in checks:
             rc, out = session.run_cmd(cmd_str, timeout=60.0)
             ok = predicate(rc, out)
@@ -271,7 +318,11 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify AetherOS Live ISO boot in QEMU")
     parser.add_argument("iso_path", help="Path to ISO image")
-    parser.add_argument("--mode", choices=("uefi", "bios", "both"), default="both")
+    parser.add_argument(
+        "--mode",
+        choices=("uefi-secureboot", "uefi", "bios", "both", "all"),
+        default="both",
+    )
     parser.add_argument("--report", default="", help="Output JSON report path")
     parser.add_argument("--log-dir", default="", help="Directory for serial logs")
     parser.add_argument("--timeout", type=int, default=360, help="Boot login prompt timeout (seconds)")
@@ -286,7 +337,12 @@ def main() -> int:
     report_path = Path(args.report) if args.report else (iso_dir / "qemu-verification-report.json")
     log_dir = Path(args.log_dir) if args.log_dir else iso_dir
 
-    modes = ["uefi", "bios"] if args.mode == "both" else [args.mode]
+    if args.mode == "both":
+        modes = ["uefi-secureboot", "bios"]
+    elif args.mode == "all":
+        modes = ["uefi-secureboot", "uefi", "bios"]
+    else:
+        modes = [args.mode]
     results = {mode: verify_mode(iso_path, mode, log_dir, args.timeout) for mode in modes}
 
     overall_pass = all(entry["status"] == "PASS" for entry in results.values())

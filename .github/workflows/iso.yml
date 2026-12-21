@@ -34,9 +34,9 @@ jobs:
         run: |
           sudo bash iso/build-iso.sh --profile "${{ inputs.profile }}" --output dist
 
-      - name: Verify ISO in QEMU (UEFI + Legacy BIOS)
+      - name: Verify ISO in QEMU (UEFI Secure Boot + UEFI + Legacy BIOS)
         run: |
-          bash iso/verify-iso-qemu.sh dist/aetheros-live-*.iso --mode both --report dist/qemu-verification-report.json
+          bash iso/verify-iso-qemu.sh dist/aetheros-live-*.iso --mode all --report dist/qemu-verification-report.json
 
       - name: Upload ISO, checksums, manifest, and QEMU report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

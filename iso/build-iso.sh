@@ -222,6 +222,9 @@ EOF
     nano
     less
     dialog
+    shim-signed
+    grub-efi-amd64-signed
+    mokutil
   )
 
   if [[ "${PROFILE}" == "desktop" ]]; then
@@ -471,6 +474,7 @@ finalize_rootfs() {
   "base_distribution": "debian-${SUITE}",
   "architecture": "${ARCH}",
   "kernel": "${kver}",
+  "secure_boot": "debian-shim-signed",
   "vector_backend": "sqlite",
   "live_user": "${LIVE_USER}",
   "build_timestamp": "${BUILD_TS}"
@@ -545,25 +549,41 @@ EOF
   mkdir -p "${ISO_STAGE}/.disk"
   echo "AetherOS Live ${VERSION} (${ARCH})" > "${ISO_STAGE}/.disk/info"
 
-  cat > "${BOOT_TMP}/embed.cfg" <<'EOF'
-search --no-floppy --set=root --file /live/vmlinuz
+  local shim_efi="${CHROOT_DIR}/usr/lib/shim/shimx64.efi.signed"
+  local mm_efi="${CHROOT_DIR}/usr/lib/shim/mmx64.efi.signed"
+  local grub_efi="${CHROOT_DIR}/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed"
+  if [[ ! -f "${shim_efi}" || ! -f "${grub_efi}" ]]; then
+    echo "[ERROR] Missing Debian Secure Boot EFI binaries (${shim_efi} or ${grub_efi})."
+    exit 1
+  fi
+
+  cat > "${BOOT_TMP}/efi-grub.cfg" <<'EOF'
+search --no-floppy --set=root --file /.disk/info
 configfile ($root)/boot/grub/grub.cfg
 EOF
 
-  grub-mkstandalone \
-    --format=x86_64-efi \
-    --output="${BOOT_TMP}/BOOTX64.EFI" \
-    --locales="" \
-    --fonts="" \
-    "boot/grub/grub.cfg=${BOOT_TMP}/embed.cfg"
-
-  cp "${BOOT_TMP}/BOOTX64.EFI" "${ISO_STAGE}/EFI/BOOT/BOOTX64.EFI"
+  cp "${shim_efi}" "${ISO_STAGE}/EFI/BOOT/BOOTX64.EFI"
+  cp "${grub_efi}" "${ISO_STAGE}/EFI/BOOT/grubx64.efi"
+  if [[ -f "${mm_efi}" ]]; then
+    cp "${mm_efi}" "${ISO_STAGE}/EFI/BOOT/mmx64.efi"
+  fi
+  cp "${BOOT_TMP}/efi-grub.cfg" "${ISO_STAGE}/EFI/BOOT/grub.cfg"
 
   local efi_img="${BOOT_TMP}/efiboot.img"
   dd if=/dev/zero of="${efi_img}" bs=1M count=16 status=none
   mkfs.vfat -F 16 -n "AETHER_EFI" "${efi_img}" >/dev/null
   mmd -i "${efi_img}" ::/EFI ::/EFI/BOOT
-  mcopy -i "${efi_img}" "${BOOT_TMP}/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+  mcopy -i "${efi_img}" "${shim_efi}" ::/EFI/BOOT/BOOTX64.EFI
+  mcopy -i "${efi_img}" "${grub_efi}" ::/EFI/BOOT/grubx64.efi
+  if [[ -f "${mm_efi}" ]]; then
+    mcopy -i "${efi_img}" "${mm_efi}" ::/EFI/BOOT/mmx64.efi
+  fi
+  mcopy -i "${efi_img}" "${BOOT_TMP}/efi-grub.cfg" ::/EFI/BOOT/grub.cfg
+
+  cat > "${BOOT_TMP}/embed.cfg" <<'EOF'
+search --no-floppy --set=root --file /live/vmlinuz
+configfile ($root)/boot/grub/grub.cfg
+EOF
 
   grub-mkstandalone \
     --format=i386-pc \

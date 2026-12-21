@@ -34,10 +34,10 @@ sudo apt-get update && sudo apt-get install -y \
 sudo bash iso/build-iso.sh --profile minimal --output dist
 ```
 
-Verify the resulting ISO inside QEMU (both UEFI OVMF USB-stick simulation and Legacy BIOS disk boot):
+Verify the resulting ISO inside QEMU (UEFI Secure Boot with Microsoft UEFI CA, standard UEFI, and Legacy BIOS):
 
 ```bash
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode both
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
 ```
 
 ## Flashing to a USB Stick
@@ -65,7 +65,11 @@ sync
 
 ### UEFI & Secure Boot
 
-The ISO is unsigned. On PCs with UEFI Secure Boot enabled, **disable Secure Boot** in firmware settings before booting the USB stick. Both **UEFI x86_64** and **Legacy BIOS / CSM** boot are supported.
+The ISO supports **UEFI Secure Boot out of the box** using Debian 12's official Microsoft-UEFI-CA-signed boot chain:
+
+`UEFI Firmware (Microsoft UEFI CA)` → `shimx64.efi.signed` (Shim 16.1, installed as `BOOTX64.EFI`) → `gcdx64.efi.signed` (`grubx64.efi`) → Debian-signed `linux-image-amd64` (`/live/vmlinuz`).
+
+Both **UEFI x86_64 (with or without Secure Boot)** and **Legacy BIOS / CSM** boot are supported. On tightly locked enterprise laptops whose firmware allows only the Microsoft Windows CA (with the Microsoft Third-Party UEFI CA disabled) or locks out USB booting via BIOS admin policy, external Linux media may still be blocked by firmware policy.
 
 ## GRUB Boot Menu Entries
 
@@ -117,8 +121,9 @@ Before distributing an ISO build, verify:
 |-------|--------------------|
 | Checksum integrity | `sha256sum -c dist/SHA256SUMS` |
 | Hybrid BIOS + UEFI layout | `xorriso -indev dist/*.iso -report_el_torito plain -report_system_area plain` |
-| UEFI OVMF USB-stick boot | `dist/qemu-verification-report.json` (`results.uefi.status == "PASS"`) |
+| UEFI Secure Boot (Microsoft CA) | `dist/qemu-verification-report.json` (`results["uefi-secureboot"].status == "PASS"` and `mokutil --sb-state` → `SecureBoot enabled`) |
+| Standard UEFI OVMF USB-stick boot | `dist/qemu-verification-report.json` (`results.uefi.status == "PASS"`) |
 | Legacy BIOS disk boot | `dist/qemu-verification-report.json` (`results.bios.status == "PASS"`) |
 | Core services & API | `aether verify --strict` inside booted image (all 10 units `active`) |
 | End-to-end agent pipeline | `aether-shell "show disk usage"` → plan `df -h` → `--approve` → `Executed: 1` → audit recorded |
-| Physical hardware test | Flash USB, disable Secure Boot if needed, verify network/keyboard/video on target PC |
+| Physical hardware test | Flash USB, boot under UEFI Secure Boot, verify network/keyboard/video on target PC |
