@@ -313,6 +313,13 @@ EOF
     chroot "${CHROOT_DIR}" systemctl mask "${unit}" 2>/dev/null || true
   done
 
+  # Security hygiene: live credentials (aether/aether + passwordless sudo) are public;
+  # ensure SSH daemon stays disabled by default unless explicitly enabled by the user.
+  for ssh_unit in ssh.service ssh.socket sshd.service; do
+    chroot "${CHROOT_DIR}" systemctl disable "${ssh_unit}" 2>/dev/null || true
+    chroot "${CHROOT_DIR}" systemctl mask "${ssh_unit}" 2>/dev/null || true
+  done
+
   chroot "${CHROOT_DIR}" systemctl enable NetworkManager.service 2>/dev/null || true
   chroot "${CHROOT_DIR}" systemctl enable serial-getty@ttyS0.service 2>/dev/null || true
 }
@@ -349,8 +356,7 @@ install_aetheros_payload() {
   ln -sf /opt/aetheros/install/install-aetheros.sh "${CHROOT_DIR}/usr/local/bin/aetheros-install"
 
   if [[ "${PROFILE}" == "desktop" ]]; then
-    mkdir -p "${CHROOT_DIR}/usr/share/wayland-sessions"
-    cp "${CHROOT_DIR}/opt/aetheros/desktop/session/aetheros.desktop" "${CHROOT_DIR}/usr/share/wayland-sessions/aetheros.desktop"
+    chroot "${CHROOT_DIR}" env AETHER_USER="${LIVE_USER}" bash /opt/aetheros/install/install-desktop-session.sh
   fi
 
   chroot "${CHROOT_DIR}" bash /opt/aetheros/install/install-systemd-units.sh \

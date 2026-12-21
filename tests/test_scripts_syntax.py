@@ -1,9 +1,15 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "lib"))
+
+from aether_runtime import working_bash  # noqa: E402
 
 
 def _shell_scripts() -> list[Path]:
@@ -27,10 +33,13 @@ def _shell_scripts() -> list[Path]:
 
 
 def test_shell_scripts_syntax() -> None:
+    bash_path = working_bash()
+    if bash_path is None:
+        pytest.skip("working bash is not available")
     scripts = _shell_scripts()
     assert len(scripts) >= 15
     for script in scripts:
-        proc = subprocess.run(["bash", "-n", str(script)], text=True, capture_output=True)
+        proc = subprocess.run([bash_path, "-n", str(script)], text=True, capture_output=True)
         assert proc.returncode == 0, f"bash -n failed for {script}: {proc.stderr}"
 
 
@@ -69,3 +78,41 @@ def test_systemd_units_non_blocking_network() -> None:
         text = unit_path.read_text(encoding="utf-8")
         assert "network-online.target" not in text, f"{unit_path.name} blocks on network-online.target"
         assert "/home/" not in text, f"{unit_path.name} contains hardcoded /home/ path"
+
+
+def test_bin_and_install_bash_scripts_resolve_symlinks() -> None:
+    for rel_dir in ("bin", "install"):
+        for script in sorted((REPO_ROOT / rel_dir).iterdir()):
+            if not script.is_file():
+                continue
+            text = script.read_text(encoding="utf-8", errors="ignore")
+            if "BASH_SOURCE[0]" in text:
+                assert "readlink -f" in text, f"{script.relative_to(REPO_ROOT)} uses BASH_SOURCE[0] without readlink -f"
+
+
+def test_install_aetheros_guards_partition_and_missing_root() -> None:
+    text = (REPO_ROOT / "install" / "install-aetheros.sh").read_text(encoding="utf-8")
+    assert "--i-understand-experimental" in text
+    assert "${TARGET_MOUNT}/bin/bash" in text
+
+
+def test_live_iso_disables_ssh_by_default() -> None:
+    text = (REPO_ROOT / "iso" / "build-iso.sh").read_text(encoding="utf-8")
+    assert "openssh-server" not in text
+    assert "ssh.service" in text
+    assert "systemctl mask" in text
+
+
+def test_desktop_sway_and_waybar_configs_exist() -> None:
+    import json
+
+    sway_cfg = REPO_ROOT / "desktop" / "sway" / "config"
+    waybar_sway = REPO_ROOT / "desktop" / "waybar" / "config-sway.jsonc"
+    desk_html = REPO_ROOT / "desktop" / "desk" / "index.html"
+    assert sway_cfg.exists()
+    assert "waybar" in sway_cfg.read_text(encoding="utf-8")
+    assert "aether-desk" in sway_cfg.read_text(encoding="utf-8")
+    parsed = json.loads(waybar_sway.read_text(encoding="utf-8"))
+    assert "sway/workspaces" in parsed["modules-left"]
+    assert desk_html.exists()
+    assert "Aether Desk" in desk_html.read_text(encoding="utf-8")

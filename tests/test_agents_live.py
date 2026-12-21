@@ -105,3 +105,70 @@ def test_verify_json_structure(monkeypatch, tmp_path: Path) -> None:
     assert "files" in payload
     assert "optional" in payload
     assert "persistence" in payload
+
+
+def test_operator_deduplicates_agent_rows(monkeypatch, tmp_path: Path) -> None:
+    _setup_live_env(monkeypatch, tmp_path)
+    op = _load_script_module("aether_operator_mod", REPO_ROOT / "bin" / "aether-operator")
+
+    raw_agents = [
+        {"agent_name": "aether-executor.service", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:00:00Z"},
+        {"agent_name": "executor", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:01:00Z"},
+        {"agent_name": "aether-orchestrator.service", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:00:00Z"},
+        {"agent_name": "orchestrator", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:01:00Z"},
+        {"agent_name": "aether-supervisor.service", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:00:00Z"},
+        {"agent_name": "supervisor", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:01:00Z"},
+        {"agent_name": "aether-vector-memory.service", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:00:00Z"},
+        {"agent_name": "vector-memory", "desired_state": "running", "actual_state": "running", "updated_at": "2026-12-21T18:01:00Z"},
+        {"agent_name": "ollama", "desired_state": "optional", "actual_state": "standby", "updated_at": "2026-12-21T18:01:00Z"},
+    ]
+
+    deduped = op.deduplicate_agents(raw_agents)
+    names = [row["agent_name"] for row in deduped]
+    assert names == ["executor", "ollama", "orchestrator", "supervisor", "vector-memory"]
+
+    rendered = "\n".join(op.lines_from_status({"agents": raw_agents}))
+    assert "aether-executor.service" not in rendered
+    assert rendered.count("  executor:") == 1
+    assert rendered.count("  orchestrator:") == 1
+    assert rendered.count("  supervisor:") == 1
+    assert rendered.count("  vector-memory:") == 1
+
+
+def test_orchestrator_skips_ollama_when_standby_and_logs_once(monkeypatch, tmp_path: Path) -> None:
+    core = _setup_live_env(monkeypatch, tmp_path)
+    core.write_agent_state("ollama", "optional", "standby")
+    orch = _load_script_module("aether_orchestrator_standby_mod", REPO_ROOT / "bin" / "aether-orchestrator")
+
+    def _fail_if_called(_prompt: str) -> str:
+        raise AssertionError("ollama_generate must not be called when ollama is in optional/standby state")
+
+    monkeypatch.setattr(orch, "ollama_generate", _fail_if_called)
+
+    orch.handle_user_prompt({"text": "show disk usage"})
+    orch.handle_user_prompt({"text": "check memory"})
+
+    events = [dict(row) for row in core.recent_system_events(20)]
+    orch_events = [row for row in events if row["source"] == "orchestrator"]
+    assert len(orch_events) == 1
+    assert orch_events[0]["level"] == "info"
+    assert "offline_fallback" in orch_events[0]["message"]
+
+
+def test_orchestrator_connection_error_logs_info_once_in_offline_mode(monkeypatch, tmp_path: Path) -> None:
+    core = _setup_live_env(monkeypatch, tmp_path)
+    orch = _load_script_module("aether_orchestrator_conn_mod", REPO_ROOT / "bin" / "aether-orchestrator")
+
+    def _raise_conn(_prompt: str) -> str:
+        raise ConnectionRefusedError("Connection refused")
+
+    monkeypatch.setattr(orch, "ollama_generate", _raise_conn)
+
+    orch.handle_user_prompt({"text": "show disk usage"})
+    orch.handle_user_prompt({"text": "check uptime"})
+
+    events = [dict(row) for row in core.recent_system_events(20)]
+    orch_events = [row for row in events if row["source"] == "orchestrator"]
+    assert len(orch_events) == 1
+    assert orch_events[0]["level"] == "info"
+    assert "warning" not in [row["level"] for row in orch_events]

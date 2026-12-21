@@ -1,7 +1,7 @@
 * {
   border: none;
   border-radius: 0;
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font", "DejaVu Sans Mono", monospace;
   font-size: 13px;
   min-height: 0;
 }
@@ -16,7 +16,8 @@ window#waybar {
   color: #94a3b8;
 }
 
-#workspaces button.active {
+#workspaces button.active,
+#workspaces button.focused {
   color: #f8fafc;
   background: rgba(56, 189, 248, 0.22);
 }

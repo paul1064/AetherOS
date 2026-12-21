@@ -3,12 +3,13 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${SCRIPT_PATH}")" && pwd)"
 PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 mkdir -p /usr/local/bin
-cp "${PROJECT_ROOT}/install/install-aetheros.sh" /usr/local/bin/aetheros-install
-chmod +x /usr/local/bin/aetheros-install
+ln -sf "${PROJECT_ROOT}/install/install-aetheros.sh" /usr/local/bin/aetheros-install
+chmod +x "${PROJECT_ROOT}/install/install-aetheros.sh"
 
 cat <<'EOF'
 AetherOS live installer seeded.
