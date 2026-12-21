@@ -16,6 +16,7 @@ venv/
 .env
 .env.local
 *.env.*
+!.env.example
 
 # Logs
 *.log
@@ -38,4 +39,9 @@ htmlcov/
 # Runtime & local state
 data/
 runtime/
+
+# Live ISO build artifacts
+*.iso
+*.iso.sha256
+iso/work/
 ```

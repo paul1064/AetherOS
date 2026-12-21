@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# MIT License
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+
+usage() {
+  cat <<'EOF'
+usage: aether-live-setup [option]
+
+Opt-in online extras installer for AetherOS Live USB (non-destructive).
+Connect to Wi-Fi or Ethernet first (e.g. `nmtui` or `nmcli`).
+
+Options:
+  --install-ollama        Download and install Ollama (prompts with SHA-256)
+  --pull-model <name>     Pull an Ollama model (e.g. qwen2.5:3b or qwen3-coder)
+  --install-podman        Install rootless Podman stack
+  --install-desktop       Install lightweight Sway/Waybar/Foot Wayland desktop
+  --install-chromadb      Install optional ChromaDB into /opt/aetheros/.venv
+  --help                  Show this help
+EOF
+}
+
+require_root() {
+  if [[ "${EUID}" -ne 0 ]]; then
+    echo "[ERROR] Run with sudo for system package installation."
+    exit 1
+  fi
+}
+
+install_ollama() {
+  require_root
+  if command -v ollama >/dev/null 2>&1; then
+    echo "[INFO] Ollama is already installed."
+    return 0
+  fi
+  local tmp sha reply
+  tmp="$(mktemp /tmp/ollama-install.XXXXXX.sh)"
+  curl -fsSL "https://ollama.com/install.sh" -o "${tmp}"
+  sha="$(sha256sum "${tmp}" | awk '{print $1}')"
+  echo "[INFO] Downloaded Ollama installer SHA-256: ${sha}"
+  read -r -p "Run Ollama installer (${sha})? [y/N] " reply
+  case "${reply}" in
+    y|Y|yes|YES)
+      sh "${tmp}"
+      rm -f "${tmp}"
+      systemctl enable --now ollama || true
+      ;;
+    *)
+      rm -f "${tmp}"
+      echo "[INFO] Cancelled."
+      exit 1
+      ;;
+  esac
+}
+
+install_podman() {
+  require_root
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  apt-get install -y podman uidmap slirp4netns fuse-overlayfs
+  echo "[INFO] Podman installed."
+}
+
+install_desktop() {
+  require_root
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  apt-get install -y --no-install-recommends sway waybar foot fuzzel seatd fonts-dejavu-core libgl1-mesa-dri
+  bash "${PROJECT_ROOT}/install/install-desktop-session.sh" || true
+  echo "[INFO] Wayland desktop installed. Launch with: aether-session"
+}
+
+install_chromadb() {
+  if [[ ! -x "${PROJECT_ROOT}/.venv/bin/pip" ]]; then
+    echo "[ERROR] Python venv not found at ${PROJECT_ROOT}/.venv"
+    exit 1
+  fi
+  "${PROJECT_ROOT}/.venv/bin/pip" install "chromadb==1.0.20"
+  echo "[INFO] ChromaDB installed. Set AETHER_VECTOR_BACKEND=auto in /etc/aetheros/aether.env and restart services."
+}
+
+cmd="${1:-}"
+case "${cmd}" in
+  --install-ollama)
+    install_ollama
+    ;;
+  --pull-model)
+    model="${2:-}"
+    if [[ -z "${model}" ]]; then
+      echo "[ERROR] --pull-model requires a model name"
+      exit 1
+    fi
+    "${PROJECT_ROOT}/bin/aether-models" --pull "${model}"
+    ;;
+  --install-podman)
+    install_podman
+    ;;
+  --install-desktop)
+    install_desktop
+    ;;
+  --install-chromadb)
+    install_chromadb
+    ;;
+  --help|-h|"")
+    usage
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

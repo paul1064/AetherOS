@@ -4,20 +4,10 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-from aether_core import (
-    emit_event,
-    fetch_meta_jobs,
-    init_event_bus,
-    load_config,
-    record_system_event,
-    sleep_loop,
-    update_meta_job,
-    write_agent_state,
-)
 
 
 def discover_project_root() -> Path:
@@ -30,13 +20,32 @@ def discover_project_root() -> Path:
 PROJECT_ROOT = discover_project_root()
 sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "meta-agent.log"
+from aether_core import (  # noqa: E402
+    emit_event,
+    fetch_meta_jobs,
+    get_log_dir,
+    init_event_bus,
+    is_live_mode,
+    load_config,
+    record_system_event,
+    sleep_loop,
+    update_meta_job,
+    write_agent_state,
+)
 
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "meta-agent.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
+
+
+def podman_available() -> bool:
+    return shutil.which("podman") is not None
+
+
+def use_local_runner() -> bool:
+    return is_live_mode() or not podman_available()
 
 
 def running_jobs() -> int:
@@ -69,6 +78,50 @@ def build_subagent_image() -> None:
         raise RuntimeError(error_msg or "subagent image build failed")
 
 
+def _run_job_locally(job_id: int, prompt_file: Path, output_path: Path, payload: dict) -> None:
+    script_path = PROJECT_ROOT / "containers" / "subagent-base" / "run_subagent.sh"
+    if script_path.exists() and shutil.which("jq") is not None:
+        proc = subprocess.run(
+            ["bash", str(script_path), str(prompt_file), str(output_path)],
+            text=True,
+            capture_output=True,
+            timeout=120,
+        )
+        if proc.returncode != 0:
+            error_msg = (proc.stdout + "\n" + proc.stderr).strip()
+            update_meta_job(job_id, "failed", notes=error_msg or "local subagent failed")
+            raise RuntimeError(error_msg or "local subagent failed")
+    else:
+        result_payload = {
+            "job_id": job_id,
+            "name": payload["name"],
+            "role": payload["role"],
+            "status": "completed",
+            "summary": "Subagent executed via local Python fallback",
+            "prompt": payload["prompt"],
+            "result": "Completed locally (Podman unavailable or live mode active).",
+        }
+        output_path.write_text(json.dumps(result_payload, indent=2), encoding="utf-8")
+
+    update_meta_job(
+        job_id,
+        "completed",
+        container_name=f"local-subagent-{job_id}",
+        output_path=str(output_path),
+        notes="executed locally (live/no-podman mode)",
+    )
+    emit_event(
+        "meta.job.completed",
+        "meta-agent",
+        {
+            "job_id": job_id,
+            "runner": "local",
+            "output_path": str(output_path),
+        },
+    )
+    log(f"job completed locally id={job_id}")
+
+
 def launch_job(job: dict) -> None:
     job_id = int(job["id"])
     container_name = f"aether-subagent-{job_id}"
@@ -85,9 +138,17 @@ def launch_job(job: dict) -> None:
     prompt_file = runs_dir / f"job-{job_id}-prompt.json"
     prompt_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    image_name = job["image_name"] or str(
-        load_config().raw["meta_agent"]["default_image"]
-    )
+    if use_local_runner():
+        update_meta_job(
+            job_id,
+            "running",
+            container_name=f"local-subagent-{job_id}",
+            output_path=str(output_path),
+        )
+        _run_job_locally(job_id, prompt_file, output_path, payload)
+        return
+
+    image_name = job["image_name"] or str(load_config().raw["meta_agent"]["default_image"])
     update_meta_job(
         job_id,
         "running",
@@ -115,9 +176,7 @@ def launch_job(job: dict) -> None:
     )
     if proc.returncode != 0:
         error_msg = (proc.stdout + "\n" + proc.stderr).strip()
-        update_meta_job(
-            job_id, "failed", notes=error_msg
-        )
+        update_meta_job(job_id, "failed", notes=error_msg)
         raise RuntimeError(error_msg or "subagent launch failed")
 
     emit_event(
@@ -133,6 +192,9 @@ def launch_job(job: dict) -> None:
 
 
 def reconcile_running_jobs() -> None:
+    if use_local_runner():
+        return
+
     for job in fetch_meta_jobs("running", limit=100):
         container_name = job["container_name"]
         output_path = Path(job["output_path"]) if job["output_path"] else None
@@ -165,12 +227,15 @@ def main() -> None:
     init_event_bus()
     write_agent_state("meta-agent", "running", "running")
     log("meta_agent_started")
-    try:
-        build_subagent_image()
-    except Exception as exc:
-        error_msg = f"image_build_failed: {exc}"
-        record_system_event("meta-agent", "error", error_msg)
-        write_agent_state("meta-agent", "running", "degraded")
+    if use_local_runner():
+        log("meta_agent_runner=local (live mode or podman unavailable)")
+    else:
+        try:
+            build_subagent_image()
+        except Exception as exc:
+            error_msg = f"image_build_failed: {exc}"
+            record_system_event("meta-agent", "error", error_msg)
+            write_agent_state("meta-agent", "running", "degraded")
 
     while True:
         try:

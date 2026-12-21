@@ -1,0 +1,49 @@
+name: Build Bootable Live ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "ISO build profile"
+        required: true
+        default: "minimal"
+        type: choice
+        options:
+          - minimal
+          - desktop
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify-iso:
+    name: Build & QEMU-Verify Hybrid USB ISO
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install ISO build and QEMU verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            debootstrap debian-archive-keyring squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools \
+            ovmf qemu-system-x86
+
+      - name: Build hybrid USB Live ISO
+        run: |
+          sudo bash iso/build-iso.sh --profile "${{ inputs.profile }}" --output dist
+
+      - name: Verify ISO in QEMU (UEFI + Legacy BIOS)
+        run: |
+          bash iso/verify-iso-qemu.sh dist/aetheros-live-*.iso --mode both --report dist/qemu-verification-report.json
+
+      - name: Upload ISO, checksums, manifest, and QEMU report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aetheros-live-iso-${{ inputs.profile }}
+          path: |
+            dist/aetheros-live-*.iso
+            dist/SHA256SUMS
+            dist/aetheros-live-*.manifest.json
+            dist/qemu-verification-report.json

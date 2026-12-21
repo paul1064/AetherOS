@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+
 def discover_project_root() -> Path:
     for candidate in Path(__file__).resolve().parents:
         if (candidate / "config" / "aether.yaml").exists():
@@ -17,9 +18,10 @@ def discover_project_root() -> Path:
 PROJECT_ROOT = discover_project_root()
 sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
-from aether_core import (
+from aether_core import (  # noqa: E402
     emit_event,
     fetch_pending_events,
+    get_log_dir,
     init_event_bus,
     load_config,
     mark_event_done,
@@ -27,15 +29,46 @@ from aether_core import (
     propose_command,
     record_system_event,
     sleep_loop,
+    write_agent_state,
 )
-
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "orchestrator.log"
 
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "orchestrator.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
+
+
+def plan_offline_fallback(user_input: str) -> dict[str, object]:
+    text = user_input.strip().lower()
+    mappings: tuple[tuple[tuple[str, ...], str, str], ...] = (
+        (("disk", "storage", "space", "df", "speicher", "festplatte"), "df -h", "Check disk usage"),
+        (("memory", "ram", "free", "arbeitsspeicher"), "free -h", "Check memory usage"),
+        (("uptime", "load", "laufzeit"), "uptime", "Check system uptime and load"),
+        (
+            ("service", "services", "status", "health", "systemd", "api"),
+            "systemctl status aether-api.service",
+            "Check AetherOS API service status",
+        ),
+        (("files", "list", "ls", "dir", "directory", "ordner"), "ls -la", "List current directory"),
+    )
+    for keywords, command, summary in mappings:
+        if any(keyword in text for keyword in keywords):
+            return {
+                "summary": f"{summary} (offline fallback planner)",
+                "intent": "offline_fallback",
+                "suggested_command": command,
+                "reason": "Ollama unavailable; matched safe read-only fallback rule",
+                "needs_confirmation": True,
+            }
+
+    return {
+        "summary": "No offline rule matched; Ollama is not reachable",
+        "intent": "offline_fallback",
+        "suggested_command": "",
+        "reason": "Connect network and enable Ollama via `aether setup` for full LLM planning",
+        "needs_confirmation": True,
+    }
 
 
 def handle_user_prompt(payload: dict) -> None:
@@ -55,45 +88,45 @@ Rules:
 - do not use destructive commands
 - if uncertain, suggested_command must be empty
 """
+    cfg = load_config()
+    offline_enabled = bool(cfg.ai.get("offline_fallback", True))
+
     try:
         result = ollama_generate(prompt)
         log(f"model_output={result}")
+        try:
+            parsed = json.loads(result)
+        except json.JSONDecodeError:
+            parsed = {
+                "summary": "Model returned invalid JSON",
+                "intent": "unknown",
+                "suggested_command": "",
+                "reason": "Parsing failure",
+                "needs_confirmation": True,
+            }
     except Exception as exc:
         message = f"ollama_generate_failed: {exc}"
         log(message)
-        record_system_event("orchestrator", "error", message)
-        emit_event(
-            "orchestrator.plan.created",
-            "orchestrator",
-            {
+        record_system_event("orchestrator", "warning" if offline_enabled else "error", message)
+        if offline_enabled:
+            parsed = plan_offline_fallback(user_input)
+        else:
+            parsed = {
                 "summary": "Model unavailable",
                 "intent": "degraded",
                 "suggested_command": "",
                 "reason": message,
                 "needs_confirmation": True,
-            },
-        )
-        return
+            }
 
-    try:
-        parsed = json.loads(result)
-    except json.JSONDecodeError:
-        parsed = {
-            "summary": "Model returned invalid JSON",
-            "intent": "unknown",
-            "suggested_command": "",
-            "reason": "Parsing failure",
-            "needs_confirmation": True,
-        }
-
-    command = parsed.get("suggested_command", "").strip()
+    command = str(parsed.get("suggested_command", "")).strip()
     proposal_id = None
     if command:
         proposal_id = propose_command(
             source="orchestrator",
             user_input=user_input,
             proposed_command=command,
-            reason=parsed.get("reason", "No reason provided"),
+            reason=str(parsed.get("reason", "No reason provided")),
             needs_confirmation=bool(parsed.get("needs_confirmation", True)),
         )
         parsed["proposal_id"] = proposal_id
@@ -104,6 +137,7 @@ Rules:
 def main() -> None:
     load_config()
     init_event_bus()
+    write_agent_state("orchestrator", "running", "running")
     log("orchestrator_started")
 
     while True:
@@ -122,6 +156,7 @@ def main() -> None:
             finally:
                 mark_event_done(int(event["id"]))
 
+        write_agent_state("orchestrator", "running", "running")
         sleep_loop(2)
 
 

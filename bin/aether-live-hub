@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# MIT License
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+
+if [[ -f /etc/aetheros/aether.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/aetheros/aether.env
+  set +a
+fi
+
+if [[ -d "${PROJECT_ROOT}/.venv/bin" ]]; then
+  export PATH="${PROJECT_ROOT}/.venv/bin:${PATH}"
+fi
+
+print_banner() {
+  local version ip_addr api_state pers_state active_count
+  version="$(cat "${PROJECT_ROOT}/VERSION" 2>/dev/null || echo "unknown")"
+  ip_addr="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  [[ -z "${ip_addr}" ]] && ip_addr="offline"
+  if curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null 2>&1; then
+    api_state="UP (http://127.0.0.1:8011)"
+  else
+    api_state="STARTING"
+  fi
+  if [[ -d /lib/live/mount/persistence ]]; then
+    pers_state="persistent-usb"
+  elif [[ "${AETHER_MODE:-host}" == "live" ]]; then
+    pers_state="ephemeral-ram"
+  else
+    pers_state="host"
+  fi
+  active_count="$(systemctl list-units --type=service --state=active 'aether-*.service' --no-legend 2>/dev/null | wc -l || echo 0)"
+
+  clear || true
+  cat <<EOF
+================================================================
+  AetherOS Live USB Hub  (v${version})
+================================================================
+  Mode        : ${AETHER_MODE:-host} (${pers_state})
+  Services    : ${active_count} aether-*.service units active
+  Local API   : ${api_state}
+  Network IP  : ${ip_addr}
+  Credentials : user=aether  password=aether  (sudo enabled)
+================================================================
+  [1] Operator Console (TUI)
+  [2] Health & Verification Check (aether verify)
+  [3] Natural Language Policy Shell (aether shell)
+  [4] System Tweaks & Privacy Audit (aether tweaks)
+  [5] Network Manager (nmtui / nmcli)
+  [6] Online Extras Setup (Ollama / Podman / Desktop)
+  [7] Safe Disk Installer (aetheros-install)
+  [8] Drop to Bash Shell
+  [q] Exit Hub
+================================================================
+EOF
+}
+
+run_shell_prompt() {
+  local req=""
+  read -r -p "AetherOS prompt> " req || return 0
+  if [[ -n "${req}" ]]; then
+    "${PROJECT_ROOT}/bin/aether-shell" "${req}" || true
+  fi
+  read -r -p "Press Enter to continue..." _ || true
+}
+
+main() {
+  while true; do
+    print_banner
+    read -r -n 1 -p "Select option: " choice || break
+    echo
+    case "${choice}" in
+      1)
+        "${PROJECT_ROOT}/bin/aether-operator" || true
+        ;;
+      2)
+        "${PROJECT_ROOT}/bin/aether-verify" || true
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      3)
+        run_shell_prompt
+        ;;
+      4)
+        "${PROJECT_ROOT}/bin/aether-tweaks" --status || true
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      5)
+        if command -v nmtui >/dev/null 2>&1; then
+          nmtui || true
+        else
+          nmcli device status || true
+          read -r -p "Press Enter to continue..." _ || true
+        fi
+        ;;
+      6)
+        "${PROJECT_ROOT}/bin/aether-live-setup" --help || true
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      7)
+        echo "To install AetherOS onto a disk, run manually with explicit target:"
+        echo "  sudo aetheros-install --root-mount /mnt/aether-target"
+        echo "  (or add --disk /dev/sdX --partition after backing up!)"
+        echo
+        read -r -p "Press Enter to continue..." _ || true
+        ;;
+      8)
+        exec bash -l
+        ;;
+      q|Q)
+        break
+        ;;
+      *)
+        ;;
+    esac
+  done
+}
+
+main "$@"

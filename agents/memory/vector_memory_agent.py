@@ -8,8 +8,6 @@ import sys
 import time
 from pathlib import Path
 
-from aether_core import index_memory_document, timestamp_id
-
 
 def discover_project_root() -> Path:
     for candidate in Path(__file__).resolve().parents:
@@ -21,41 +19,42 @@ def discover_project_root() -> Path:
 PROJECT_ROOT = discover_project_root()
 sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
-DB_PATH = PROJECT_ROOT / "data" / "sqlite" / "aether.db"
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "vector-memory-agent.log"
+from aether_core import (  # noqa: E402
+    get_db,
+    get_log_dir,
+    index_memory_document,
+    init_event_bus,
+    record_system_event,
+    timestamp_id,
+    write_agent_state,
+)
 
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "vector-memory-agent.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_db()
 
 
 def ensure_tables(db: sqlite3.Connection) -> None:
-    db.execute(
-        """
+    db.execute("""
         CREATE TABLE IF NOT EXISTS vector_memory_checkpoint (
             stream_name TEXT PRIMARY KEY,
             last_event_id INTEGER NOT NULL
         )
-        """
-    )
+        """)
     db.commit()
 
 
 def last_checkpoint(db: sqlite3.Connection) -> int:
-    row = db.execute(
-        """
+    row = db.execute("""
         SELECT last_event_id FROM vector_memory_checkpoint
         WHERE stream_name = 'event_bus'
-        """
-    ).fetchone()
+        """).fetchone()
     return int(row["last_event_id"]) if row else 0
 
 
@@ -110,13 +109,22 @@ def index_new_events(db: sqlite3.Connection) -> int:
 
 
 def main() -> None:
+    init_event_bus()
+    write_agent_state("vector-memory", "running", "running")
     log("vector_memory_agent_started")
     while True:
-        db = connect()
-        ensure_tables(db)
-        indexed = index_new_events(db)
-        db.close()
-        log(f"vector_memory_agent_cycle indexed={indexed}")
+        try:
+            db = connect()
+            ensure_tables(db)
+            indexed = index_new_events(db)
+            db.close()
+            write_agent_state("vector-memory", "running", "running")
+            log(f"vector_memory_agent_cycle indexed={indexed}")
+        except Exception as exc:
+            message = f"vector_memory_agent_failed: {exc}"
+            record_system_event("vector-memory", "error", message)
+            write_agent_state("vector-memory", "running", "degraded")
+            log(message)
         time.sleep(10)
 
 

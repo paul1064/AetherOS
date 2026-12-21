@@ -1,13 +1,17 @@
 [Unit]
 Description=AetherOS Snapshot Service
 After=local-fs.target
+ConditionPathIsMountPoint=/
 
 [Service]
 NoNewPrivileges=yes
 ProtectSystem=full
 PrivateTmp=yes
 Type=oneshot
-ExecStart=/home/miqua/Desktop/AetherOS/install/snapshot-manager.sh / /.snapshots boot
+ExecStart=/opt/aetheros/install/snapshot-manager.sh / /.snapshots boot
+EnvironmentFile=-/etc/aetheros/aether.env
+Environment="PATH=/opt/aetheros/.venv/bin:/opt/aetheros/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment=PYTHONPATH=/opt/aetheros/lib
 StandardOutput=journal
 StandardError=journal
 

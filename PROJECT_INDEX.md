@@ -39,10 +39,20 @@
 3. `install/install-aetheros.sh`
 4. `install/install-desktop-session.sh`
 
+## Live USB ISO & Atlas-inspired tools
+
+- `iso/build-iso.sh`: build reproducible hybrid UEFI + Legacy BIOS Live USB ISO
+- `iso/verify-iso-qemu.sh`: headless QEMU UEFI & BIOS boot verification
+- `bin/aether-live-hub`: interactive TTY1 hub launcher
+- `bin/aether-live-setup`: opt-in online extras installer
+- `bin/aether-tweaks`: reversible system profile, privacy, and persistence audit
+- `install/install-systemd-units.sh`: portable systemd unit renderer
+- `docs/LIVE_ISO.md`: Live USB guide, flashing instructions, and verification matrix
+
 ## Operations
 
-- Health: `bin/aether verify`
-- Report: `bin/aether report`
+- Health: `bin/aether verify --strict`
+- Report: `bin/aether report --redact`
 - Models: `bin/aether models --list`
 - Governance: `bin/aether governance --profiles`
 - Memory: `bin/aether memory --entities`

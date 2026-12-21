@@ -4,22 +4,34 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shlex
 import sqlite3
 import subprocess
 import time
-from datetime import datetime
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-import chromadb
+try:
+    import chromadb  # type: ignore[import-not-found]
+except ImportError:
+    chromadb = None
+
 import requests
 import yaml
 
-
 AETHER_ROOT_ENV = "AETHER_ROOT"
+AETHER_CONFIG_ENV = "AETHER_CONFIG"
+AETHER_POLICY_ENV = "AETHER_POLICY"
+AETHER_MODELS_ENV = "AETHER_MODELS"
+AETHER_MODE_ENV = "AETHER_MODE"
+AETHER_DATA_DIR_ENV = "AETHER_DATA_DIR"
+AETHER_RUNTIME_DIR_ENV = "AETHER_RUNTIME_DIR"
+AETHER_LOG_DIR_ENV = "AETHER_LOG_DIR"
+AETHER_VECTOR_BACKEND_ENV = "AETHER_VECTOR_BACKEND"
 
 
 def discover_aether_root() -> Path:
@@ -35,9 +47,24 @@ def discover_aether_root() -> Path:
 
 
 AETHER_ROOT = discover_aether_root()
-CONFIG_PATH = AETHER_ROOT / "config" / "aether.yaml"
-POLICY_PATH = AETHER_ROOT / "config" / "policy.yaml"
-MODELS_PATH = AETHER_ROOT / "config" / "models.yaml"
+CONFIG_PATH = Path(os.environ.get(AETHER_CONFIG_ENV) or (AETHER_ROOT / "config" / "aether.yaml"))
+POLICY_PATH = Path(os.environ.get(AETHER_POLICY_ENV) or (AETHER_ROOT / "config" / "policy.yaml"))
+MODELS_PATH = Path(os.environ.get(AETHER_MODELS_ENV) or (AETHER_ROOT / "config" / "models.yaml"))
+
+
+def _config_path() -> Path:
+    env_cfg = os.environ.get(AETHER_CONFIG_ENV)
+    return Path(env_cfg).expanduser().resolve() if env_cfg else CONFIG_PATH
+
+
+def _policy_path() -> Path:
+    env_pol = os.environ.get(AETHER_POLICY_ENV)
+    return Path(env_pol).expanduser().resolve() if env_pol else POLICY_PATH
+
+
+def _models_path() -> Path:
+    env_mod = os.environ.get(AETHER_MODELS_ENV)
+    return Path(env_mod).expanduser().resolve() if env_mod else MODELS_PATH
 
 
 def resolve_repo_path(value: str) -> str:
@@ -47,32 +74,72 @@ def resolve_repo_path(value: str) -> str:
     return str((AETHER_ROOT / path).resolve())
 
 
+def _resolve_with_base(value: str, base_override: str | None) -> str:
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        return str(path)
+    if base_override:
+        base_path = Path(base_override).expanduser().resolve()
+        parts = path.parts
+        if parts and parts[0] in ("data", "runtime"):
+            rel = Path(*parts[1:]) if len(parts) > 1 else Path(".")
+            return str((base_path / rel).resolve())
+        return str((base_path / path).resolve())
+    return str((AETHER_ROOT / path).resolve())
+
+
 def resolve_config_paths(raw: dict[str, Any]) -> dict[str, Any]:
-    path_fields = (
-        ("system", "root"),
+    data_override = os.environ.get(AETHER_DATA_DIR_ENV) or None
+    runtime_override = os.environ.get(AETHER_RUNTIME_DIR_ENV) or None
+    log_override = os.environ.get(AETHER_LOG_DIR_ENV) or None
+
+    root_section = raw.get("system")
+    if isinstance(root_section, dict) and isinstance(root_section.get("root"), str):
+        root_section["root"] = resolve_repo_path(root_section["root"])
+
+    runtime_fields = (
         ("runtime", "socket_dir"),
         ("runtime", "state_dir"),
         ("runtime", "lock_dir"),
         ("runtime", "log_dir"),
-        ("ai", "registry_file"),
+    )
+    for section, key in runtime_fields:
+        section_data = raw.get(section)
+        if isinstance(section_data, dict):
+            value = section_data.get(key)
+            if isinstance(value, str):
+                if key == "log_dir" and log_override:
+                    section_data[key] = str(Path(log_override).expanduser().resolve())
+                else:
+                    section_data[key] = _resolve_with_base(value, runtime_override)
+
+    data_fields = (
         ("memory", "sqlite_path"),
         ("memory", "chroma_path"),
         ("memory", "graph_path"),
         ("memory", "graph_file"),
-        ("desktop", "hypr_config"),
-        ("desktop", "waybar_config"),
-        ("desktop", "waybar_style"),
         ("multimodal", "screenshot_dir"),
         ("multimodal", "voice_dir"),
         ("meta_agent", "jobs_dir"),
         ("meta_agent", "runs_dir"),
     )
-    for section, key in path_fields:
+    for section, key in data_fields:
         section_data = raw.get(section)
         if isinstance(section_data, dict):
             value = section_data.get(key)
             if isinstance(value, str):
-                section_data[key] = resolve_repo_path(value)
+                section_data[key] = _resolve_with_base(value, data_override)
+
+    ai_section = raw.get("ai")
+    if isinstance(ai_section, dict) and isinstance(ai_section.get("registry_file"), str):
+        ai_section["registry_file"] = resolve_repo_path(ai_section["registry_file"])
+
+    mode_override = os.environ.get(AETHER_MODE_ENV)
+    if mode_override:
+        raw.setdefault("runtime", {})["mode"] = mode_override.strip().lower()
+    else:
+        raw.setdefault("runtime", {}).setdefault("mode", "host")
+
     return raw
 
 
@@ -86,11 +153,11 @@ class AetherConfig:
 
     @property
     def ollama_host(self) -> str:
-        return self.raw["ai"]["host"]
+        return str(self.raw["ai"]["host"])
 
     @property
     def primary_model(self) -> str:
-        return self.raw["ai"]["primary_model"]
+        return str(self.raw["ai"]["primary_model"])
 
     @property
     def chroma_path(self) -> Path:
@@ -98,32 +165,72 @@ class AetherConfig:
 
     @property
     def self_healing(self) -> dict[str, Any]:
-        return self.raw.get("self_healing", {})
+        return cast(dict[str, Any], self.raw.get("self_healing", {}))
 
     @property
     def resource_intelligence(self) -> dict[str, Any]:
-        return self.raw.get("resource_intelligence", {})
+        return cast(dict[str, Any], self.raw.get("resource_intelligence", {}))
 
     @property
     def memory(self) -> dict[str, Any]:
-        return self.raw.get("memory", {})
+        return cast(dict[str, Any], self.raw.get("memory", {}))
 
     @property
     def ai(self) -> dict[str, Any]:
-        return self.raw.get("ai", {})
+        return cast(dict[str, Any], self.raw.get("ai", {}))
+
+    @property
+    def mode(self) -> str:
+        return str(self.raw.get("runtime", {}).get("mode", "host")).strip().lower()
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+        return cast(dict[str, Any], yaml.safe_load(handle))
 
 
 def load_config() -> AetherConfig:
-    return AetherConfig(resolve_config_paths(load_yaml(CONFIG_PATH)))
+    return AetherConfig(resolve_config_paths(load_yaml(_config_path())))
+
+
+def is_live_mode() -> bool:
+    env_mode = os.environ.get(AETHER_MODE_ENV)
+    if env_mode:
+        return env_mode.strip().lower() == "live"
+    return load_config().mode == "live"
+
+
+def get_log_dir() -> Path:
+    log_override = os.environ.get(AETHER_LOG_DIR_ENV)
+    if log_override:
+        path = Path(log_override).expanduser().resolve()
+    else:
+        path = Path(load_config().raw["runtime"]["log_dir"])
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_reports_dir() -> Path:
+    data_override = os.environ.get(AETHER_DATA_DIR_ENV)
+    if data_override:
+        path = Path(data_override).expanduser().resolve() / "reports"
+    else:
+        path = AETHER_ROOT / "data" / "reports"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def vector_backend_name() -> str:
+    requested = os.environ.get(AETHER_VECTOR_BACKEND_ENV, "auto").strip().lower()
+    if requested == "sqlite":
+        return "sqlite"
+    if chromadb is not None:
+        return "chromadb"
+    return "sqlite"
 
 
 def load_policy() -> dict[str, Any]:
-    return load_yaml(POLICY_PATH)["policy"]
+    return cast(dict[str, Any], load_yaml(_policy_path())["policy"])
 
 
 def seed_governance_profiles() -> None:
@@ -145,8 +252,9 @@ def seed_governance_profiles() -> None:
 
 
 def load_models_registry() -> dict[str, Any]:
-    if MODELS_PATH.exists():
-        return load_yaml(MODELS_PATH)
+    models_file = _models_path()
+    if models_file.exists():
+        return load_yaml(models_file)
     cfg = load_config()
     registry_file = cfg.ai.get("registry_file")
     if registry_file and Path(registry_file).exists():
@@ -190,6 +298,7 @@ def seed_model_registry() -> None:
 
 def get_db() -> sqlite3.Connection:
     cfg = load_config()
+    cfg.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(cfg.sqlite_path)
     db.row_factory = sqlite3.Row
     ensure_db_schema(db)
@@ -197,8 +306,7 @@ def get_db() -> sqlite3.Connection:
 
 
 def ensure_db_schema(db: sqlite3.Connection) -> None:
-    db.executescript(
-        """
+    db.executescript("""
         CREATE TABLE IF NOT EXISTS system_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ts DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -332,8 +440,15 @@ def ensure_db_schema(db: sqlite3.Connection) -> None:
             last_seen_ts DATETIME,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
-        """
-    )
+
+        CREATE TABLE IF NOT EXISTS vector_documents (
+            doc_id TEXT PRIMARY KEY,
+            text TEXT NOT NULL,
+            embedding_json TEXT NOT NULL,
+            metadata_json TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        """)
     db.commit()
 
 
@@ -376,7 +491,7 @@ def propose_command(
         (source, user_input, proposed_command, reason, 1 if needs_confirmation else 0),
     )
     db.commit()
-    proposal_id = int(cursor.lastrowid)
+    proposal_id = int(cursor.lastrowid or 0)
     db.close()
     return proposal_id
 
@@ -394,12 +509,10 @@ def record_audit(actor: str, action: str, target: str, status: str, details: str
 
 def list_models() -> list[sqlite3.Row]:
     db = get_db()
-    rows = db.execute(
-        """
+    rows = db.execute("""
         SELECT * FROM model_registry
         ORDER BY role ASC, model_name ASC
-        """
-    ).fetchall()
+        """).fetchall()
     db.close()
     return rows
 
@@ -414,7 +527,7 @@ def fetch_model(model_name: str) -> sqlite3.Row | None:
         (model_name,),
     ).fetchone()
     db.close()
-    return row
+    return cast(sqlite3.Row | None, row)
 
 
 def update_model_status(model_name: str, installed: bool, details_seen: bool = True) -> None:
@@ -449,12 +562,10 @@ def recent_audit(limit: int = 30) -> list[sqlite3.Row]:
 
 def list_governance_profiles() -> list[sqlite3.Row]:
     db = get_db()
-    rows = db.execute(
-        """
+    rows = db.execute("""
         SELECT * FROM governance_profiles
         ORDER BY source_name ASC
-        """
-    ).fetchall()
+        """).fetchall()
     db.close()
     return rows
 
@@ -492,31 +603,27 @@ def source_capability_profile(source_name: str) -> str:
 
 def latest_plan() -> dict[str, Any] | None:
     db = get_db()
-    row = db.execute(
-        """
+    row = db.execute("""
         SELECT payload_json FROM event_bus
         WHERE event_type = 'orchestrator.plan.created'
         ORDER BY id DESC
         LIMIT 1
-        """
-    ).fetchone()
+        """).fetchone()
     db.close()
     if not row:
         return None
-    return json.loads(row["payload_json"])
+    return cast(dict[str, Any], json.loads(row["payload_json"]))
 
 
 def latest_proposal() -> sqlite3.Row | None:
     db = get_db()
-    row = db.execute(
-        """
+    row = db.execute("""
         SELECT * FROM command_proposals
         ORDER BY id DESC
         LIMIT 1
-        """
-    ).fetchone()
+        """).fetchone()
     db.close()
-    return row
+    return cast(sqlite3.Row | None, row)
 
 
 def fetch_proposal(proposal_id: int) -> sqlite3.Row | None:
@@ -529,7 +636,7 @@ def fetch_proposal(proposal_id: int) -> sqlite3.Row | None:
         (proposal_id,),
     ).fetchone()
     db.close()
-    return row
+    return cast(sqlite3.Row | None, row)
 
 
 def approve_proposal(proposal_id: int, note: str = "") -> bool:
@@ -620,12 +727,10 @@ def write_agent_state(agent: str, desired: str, actual: str) -> None:
 
 def fetch_agent_states() -> list[sqlite3.Row]:
     db = get_db()
-    rows = db.execute(
-        """
+    rows = db.execute("""
         SELECT * FROM agent_state
         ORDER BY agent_name ASC
-        """
-    ).fetchall()
+        """).fetchall()
     db.close()
     return rows
 
@@ -699,15 +804,13 @@ def record_resource_sample(
 
 def latest_resource_sample() -> sqlite3.Row | None:
     db = get_db()
-    row = db.execute(
-        """
+    row = db.execute("""
         SELECT * FROM resource_samples
         ORDER BY id DESC
         LIMIT 1
-        """
-    ).fetchone()
+        """).fetchone()
     db.close()
-    return row
+    return cast(sqlite3.Row | None, row)
 
 
 def recent_system_events(limit: int = 20) -> list[sqlite3.Row]:
@@ -754,7 +857,7 @@ def insert_long_term_memory(
         (category, summary, evidence, source_event_id, confidence),
     )
     db.commit()
-    memory_id = int(cursor.lastrowid)
+    memory_id = int(cursor.lastrowid or 0)
     db.close()
     return memory_id
 
@@ -994,7 +1097,9 @@ def run_command(command: str) -> tuple[int, str]:
     return proc.returncode, output
 
 
-def chroma_client() -> chromadb.PersistentClient:
+def chroma_client() -> Any:
+    if chromadb is None:
+        raise RuntimeError("chromadb is not installed")
     cfg = load_config()
     cfg.chroma_path.mkdir(parents=True, exist_ok=True)
     return chromadb.PersistentClient(path=str(cfg.chroma_path))
@@ -1007,19 +1112,92 @@ def simple_embedding(text: str, dimensions: int = 32) -> list[float]:
     return vector
 
 
+def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    norm_a = math.sqrt(sum(a * a for a in vec_a))
+    norm_b = math.sqrt(sum(b * b for b in vec_b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
 def index_memory_document(doc_id: str, text: str, metadata: dict[str, Any]) -> None:
-    client = chroma_client()
-    collection = client.get_or_create_collection("aether_memory")
-    collection.upsert(
-        ids=[doc_id],
-        documents=[text],
-        embeddings=[simple_embedding(text)],
-        metadatas=[metadata],
+    embedding = simple_embedding(text)
+    if vector_backend_name() == "chromadb":
+        client = chroma_client()
+        collection = client.get_or_create_collection("aether_memory")
+        collection.upsert(
+            ids=[doc_id],
+            documents=[text],
+            embeddings=[embedding],
+            metadatas=[metadata],
+        )
+        return
+
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO vector_documents(doc_id, text, embedding_json, metadata_json, updated_at)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(doc_id) DO UPDATE SET
+            text = excluded.text,
+            embedding_json = excluded.embedding_json,
+            metadata_json = excluded.metadata_json,
+            updated_at = CURRENT_TIMESTAMP
+        """,
+        (doc_id, text, json.dumps(embedding), json.dumps(metadata)),
     )
+    db.commit()
+    db.close()
+
+
+def search_vector_memory(query: str, limit: int = 10) -> list[dict[str, Any]]:
+    query_vec = simple_embedding(query)
+    if vector_backend_name() == "chromadb":
+        client = chroma_client()
+        collection = client.get_or_create_collection("aether_memory")
+        res = collection.query(query_embeddings=[query_vec], n_results=limit)
+        ids = (res.get("ids") or [[]])[0]
+        docs = (res.get("documents") or [[]])[0]
+        metas = (res.get("metadatas") or [[]])[0]
+        distances = (res.get("distances") or [[]])[0]
+        results: list[dict[str, Any]] = []
+        for idx, doc_id in enumerate(ids):
+            score = 1.0 - float(distances[idx]) if idx < len(distances) else 0.0
+            results.append(
+                {
+                    "doc_id": doc_id,
+                    "text": docs[idx] if idx < len(docs) else "",
+                    "metadata": metas[idx] if idx < len(metas) else {},
+                    "score": round(score, 6),
+                }
+            )
+        return results
+
+    db = get_db()
+    rows = db.execute(
+        "SELECT doc_id, text, embedding_json, metadata_json FROM vector_documents"
+    ).fetchall()
+    db.close()
+
+    scored: list[dict[str, Any]] = []
+    for row in rows:
+        vec = json.loads(row["embedding_json"])
+        score = _cosine_similarity(query_vec, vec)
+        scored.append(
+            {
+                "doc_id": row["doc_id"],
+                "text": row["text"],
+                "metadata": json.loads(row["metadata_json"]),
+                "score": round(score, 6),
+            }
+        )
+    scored.sort(key=lambda item: item["score"], reverse=True)
+    return scored[:limit]
 
 
 def timestamp_id(prefix: str) -> str:
-    return f"{prefix}-{datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}"
+    return f"{prefix}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}"
 
 
 def memory_graph_path() -> Path:
@@ -1031,11 +1209,18 @@ def memory_graph_path() -> Path:
     return path
 
 
+def ensure_memory_graph() -> Path:
+    path = memory_graph_path()
+    if not path.exists():
+        path.write_text(json.dumps({"nodes": [], "edges": []}, indent=2), encoding="utf-8")
+    return path
+
+
 def load_memory_graph() -> dict[str, Any]:
     path = memory_graph_path()
     if not path.exists():
         return {"nodes": [], "edges": []}
-    return json.loads(path.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
 def save_memory_graph(graph: dict[str, Any]) -> None:
@@ -1095,7 +1280,7 @@ def create_meta_job(name: str, role: str, prompt: str, image_name: str, notes: s
         (name, role, prompt, image_name, notes),
     )
     db.commit()
-    job_id = int(cursor.lastrowid)
+    job_id = int(cursor.lastrowid or 0)
     db.close()
     return job_id
 
@@ -1135,7 +1320,7 @@ def fetch_meta_job(job_id: int) -> sqlite3.Row | None:
         (job_id,),
     ).fetchone()
     db.close()
-    return row
+    return cast(sqlite3.Row | None, row)
 
 
 def update_meta_job(
@@ -1174,7 +1359,7 @@ def ollama_generate(prompt: str) -> str:
     )
     response.raise_for_status()
     data = response.json()
-    return data.get("response", "").strip()
+    return str(data.get("response", "")).strip()
 
 
 def sleep_loop(seconds: int) -> None:

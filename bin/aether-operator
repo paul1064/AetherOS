@@ -124,13 +124,28 @@ def lines_from_status(status: dict) -> list[str]:
 def draw(stdscr: curses.window, status: dict, footer: str) -> None:
     stdscr.erase()
     height, width = stdscr.getmaxyx()
-    for idx, line in enumerate(lines_from_status(status)[: height - 2]):
-        for wrapped_index, wrapped in enumerate(textwrap.wrap(line, width - 1) or [""]):
-            row = idx + wrapped_index
-            if row >= height - 2:
+    if height < 3 or width < 10:
+        stdscr.refresh()
+        return
+    max_row = height - 2
+    max_col = max(width - 1, 1)
+    row = 0
+    for line in lines_from_status(status):
+        if row >= max_row:
+            break
+        wrapped_lines = textwrap.wrap(line, max_col) or [""]
+        for wrapped in wrapped_lines:
+            if row >= max_row:
                 break
-            stdscr.addstr(row, 0, wrapped[: width - 1])
-    stdscr.addstr(height - 1, 0, footer[: width - 1])
+            try:
+                stdscr.addstr(row, 0, wrapped[:max_col])
+            except curses.error:
+                pass
+            row += 1
+    try:
+        stdscr.addstr(height - 1, 0, footer[:max_col])
+    except curses.error:
+        pass
     stdscr.refresh()
 
 

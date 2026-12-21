@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=AetherOS
 Comment=Agentic Linux session powered by local AI
-Exec=/usr/bin/env bash -lc "$HOME/Desktop/AetherOS/bin/aether-session"
+Exec=/usr/bin/env bash -lc "if command -v aether-session >/dev/null 2>&1; then exec aether-session; else exec /opt/aetheros/bin/aether-session; fi"
 Type=Application
 DesktopNames=AetherOS

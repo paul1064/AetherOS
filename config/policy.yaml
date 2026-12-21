@@ -1,5 +1,46 @@
 policy:
   mode: "deny-by-default"
+  default_capability_profile: "observer"
+
+  source_profiles:
+    orchestrator: "observer"
+    aether-shell: "observer"
+    aether-api: "observer"
+    operator: "operator"
+    selfheal: "remediation"
+
+  capability_profiles:
+    observer:
+      allowed_prefixes:
+        - "ls"
+        - "cat"
+        - "journalctl"
+        - "systemctl status"
+        - "podman ps"
+        - "podman images"
+        - "ollama list"
+        - "free"
+        - "df"
+        - "uptime"
+    operator:
+      allowed_prefixes:
+        - "ls"
+        - "cat"
+        - "journalctl"
+        - "systemctl status"
+        - "podman ps"
+        - "podman images"
+        - "ollama list"
+        - "free"
+        - "df"
+        - "uptime"
+    remediation:
+      allowed_prefixes:
+        - "systemctl status"
+        - "journalctl"
+        - "free"
+        - "df"
+        - "uptime"
 
   allowed_read_commands:
     - "ls"

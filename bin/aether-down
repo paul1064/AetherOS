@@ -17,4 +17,7 @@ SERVICES=(
 )
 
 systemctl stop "${SERVICES[@]}" || true
+if systemctl list-unit-files aether-snapshot.timer >/dev/null 2>&1; then
+  systemctl stop aether-snapshot.timer 2>/dev/null || true
+fi
 echo "AetherOS stopped"

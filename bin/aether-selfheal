@@ -18,7 +18,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "lib"))
 
 from aether_core import (
     emit_event,
+    get_log_dir,
     init_event_bus,
+    is_live_mode,
     load_config,
     recent_remediation_count,
     record_remediation_action,
@@ -29,12 +31,10 @@ from aether_core import (
     write_agent_state,
 )
 
-LOG_PATH = PROJECT_ROOT / "runtime" / "logs" / "selfheal.log"
-
 
 def log(message: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
+    log_path = get_log_dir() / "selfheal.log"
+    with log_path.open("a", encoding="utf-8") as handle:
         handle.write(f"{message}\n")
 
 
@@ -63,8 +63,10 @@ def heal_unit(unit_name: str) -> None:
     record_system_event("selfheal", "warning", message)
     emit_event("selfheal.unit.degraded", "selfheal", {"unit": unit_name, "message": message})
 
-    if not auto_remediation_enabled():
-        log(f"auto remediation disabled for {unit_name}")
+    if not auto_remediation_enabled() or is_live_mode():
+        reason = "live mode observe-only" if is_live_mode() else "auto remediation disabled"
+        record_remediation_action("selfheal", unit_name, "observe", "skipped", reason)
+        log(f"{reason} for {unit_name}")
         return
 
     restart_count = recent_remediation_count(unit_name, "restart")
@@ -75,6 +77,14 @@ def heal_unit(unit_name: str) -> None:
         return
 
     rc, output = systemctl_restart(unit_name)
+    lower_out = output.lower()
+    if rc != 0 and ("interactive authentication" in lower_out or "access denied" in lower_out or "permission denied" in lower_out):
+        details = output or "unprivileged restart skipped"
+        record_remediation_action("selfheal", unit_name, "restart", "observed", details)
+        record_system_event("selfheal", "warning", f"restart skipped (unprivileged) for {unit_name}")
+        log(f"restart observed (unprivileged) for {unit_name}")
+        return
+
     status = "success" if rc == 0 else "failed"
     details = output or "no output"
     record_remediation_action("selfheal", unit_name, "restart", status, details)
@@ -90,6 +100,7 @@ def heal_unit(unit_name: str) -> None:
 
 def main() -> None:
     init_event_bus()
+    write_agent_state("selfheal", "running", "running")
     log("selfheal_started")
     while True:
         for unit_name in monitored_units():
@@ -99,6 +110,7 @@ def main() -> None:
                 message = f"selfheal_cycle_failed unit={unit_name}: {exc}"
                 log(message)
                 record_system_event("selfheal", "error", message)
+        write_agent_state("selfheal", "running", "running")
         interval = int(load_config().self_healing.get("journal_scan_interval_sec", 30))
         sleep_loop(interval)
 
