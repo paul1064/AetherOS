@@ -42,12 +42,20 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
 
     dash = client.get("/")
     assert dash.status_code == 200
-    assert "AetherOS Live Control Dashboard" in dash.text
+    assert "AetherOS" in dash.text
+    assert "Strg+Shift+P" in dash.text
+
+    session = client.get("/local/desk-session")
+    assert session.status_code == 200
+    assert session.json()["token"] == token
 
     manifest = client.get("/release/manifest")
     assert manifest.status_code == 200
     assert manifest.json()["name"] == "AetherOS"
 
+    verify = client.get("/verify")
+    assert verify.status_code == 200
+    assert verify.json()["mode"] == "live"
     assert client.get("/status").status_code == 200
     assert client.get("/models").status_code == 200
     assert len(client.get("/governance/profiles").json()) >= 3
@@ -60,6 +68,24 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
     submit = client.post("/shell/submit", json={"text": "show disk usage"}, headers=headers)
     assert submit.status_code == 200
     assert submit.json()["status"] == "queued"
+
+    palette = client.post(
+        "/local/palette",
+        json={"text": "build a small tuner"},
+        headers=headers,
+    )
+    assert palette.status_code == 200
+    body = palette.json()
+    assert body["action"] == "swarm"
+    assert body["status"] == "completed"
+    assert body["open"] is True
+    artifact = client.get(body["artifact_url"])
+    assert artifact.status_code == 200
+    assert "Aether Tool" in artifact.text
+    assert "Content-Security-Policy" in artifact.headers
+    swarm = client.get("/local/swarm")
+    assert swarm.status_code == 200
+    assert "jobs" in swarm.json()
 
     meta = client.post(
         "/meta/jobs",

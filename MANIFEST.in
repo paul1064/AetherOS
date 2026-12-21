@@ -23,7 +23,7 @@ recursive-include install *.sh
 recursive-include systemd *.service
 
 # Include desktop integration files
-recursive-include desktop *.desktop *.conf
+recursive-include desktop *.desktop *.conf *.html *.css *.jsonc *.js
 
 # Include Python packages
 recursive-include lib *.py

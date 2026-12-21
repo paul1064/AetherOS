@@ -8,9 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Aether Desk as the primary local UX (`aether desk`, web UI at `/`, desktop autostart)
+- Command palette (`Ctrl+Shift+P`) with app launch, swarm jobs, artifact open, and offline fallback
+- Loopback-only `/local/desk-session` for the desk to approve or reject proposals
 - Initial public release preparation
 - GitHub community files (CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md)
 - Enhanced documentation structure
+
+### Fixed
+- Windows `bash` stub no longer fails meta-agent jobs or shell syntax tests
+- Operator console falls back to a plain status view when curses is unavailable
+- CI now runs the pytest suite
+- API helper scripts run through `sys.executable`, so `/verify` works on Windows
 
 ### Changed
 - Improved .gitignore with comprehensive patterns

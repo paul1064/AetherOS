@@ -30,7 +30,7 @@ flowchart TD
 - Control layer: orchestrator, executor, governance, self-heal, resource, API
 - Memory layer: SQLite, Chroma, JSON graph, curator
 - Meta layer: subagent job queue plus Podman subagent containers
-- Interface layer: operator console, status CLI, API, shell, Wayland session
+- Interface layer: Aether Desk, operator console, status CLI, API, shell, Wayland session
 
 ## Primary entrypoints
 
@@ -39,3 +39,4 @@ flowchart TD
 - `bin/aether-up`
 - `bin/aether-status`
 - `bin/aether-operator`
+- `bin/aether-desk`

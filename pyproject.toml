@@ -109,7 +109,7 @@ exclude = ["tests/", "build/", "dist/"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
-addopts = "-v --cov=lib --cov=agents --cov-report=term-missing"
+addopts = "-v --tb=short"
 
 [tool.coverage.run]
 source = ["lib", "agents"]

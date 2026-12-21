@@ -250,7 +250,7 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             ("verify_strict", "aether verify --strict", lambda rc, out: rc == 0 and "Core healthy: yes" in out),
             ("api_healthz", "curl -sf http://127.0.0.1:8011/healthz", lambda rc, out: rc == 0 and '"status":"ok"' in out.replace(" ", "")),
             ("api_manifest", "curl -sf http://127.0.0.1:8011/release/manifest", lambda rc, out: rc == 0 and '"name":"AetherOS"' in out.replace(" ", "")),
-            ("api_dashboard", "curl -sf http://127.0.0.1:8011/", lambda rc, out: rc == 0 and "AetherOS Live Control Dashboard" in out),
+            ("api_dashboard", "curl -sf http://127.0.0.1:8011/", lambda rc, out: rc == 0 and "Strg+Shift+P" in out),
             ("tweaks_status", "aether tweaks --status", lambda rc, out: rc == 0 and "Mode: live" in out and "vm.swappiness = 10" in out),
         ]
         if mode == "uefi-secureboot":

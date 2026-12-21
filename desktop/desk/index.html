@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AetherOS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1419;
+      --taskbar: #1b232c;
+      --panel: #24303a;
+      --ink: #f3f6f8;
+      --muted: #9aabba;
+      --line: #334250;
+      --accent: #3aa0ff;
+      --good: #7dcea0;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 20% 20%, #1d3b55 0, transparent 40%),
+        radial-gradient(circle at 80% 0%, #243044 0, transparent 35%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Noto Sans", sans-serif;
+      overflow: hidden;
+    }
+    .desktop {
+      height: calc(100% - 48px);
+      padding: 20px;
+      position: relative;
+    }
+    .hint { max-width: 640px; color: var(--muted); line-height: 1.5; }
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 48px;
+      display: flex; align-items: center; gap: 8px; padding: 0 10px;
+      background: var(--taskbar); border-top: 1px solid var(--line);
+    }
+    button, .task-btn {
+      background: #2b3844; color: var(--ink); border: 1px solid var(--line);
+      min-height: 32px; padding: 0 10px; cursor: pointer; font: inherit;
+    }
+    .search { flex: 1; min-width: 0; text-align: left; color: var(--muted); overflow: hidden; }
+    #clock { margin-left: auto; color: var(--muted); white-space: nowrap; }
+    #job-badge { min-width: 84px; }
+    .overlay {
+      display: none; position: fixed; inset: 0; background: rgba(6, 10, 14, 0.45);
+      align-items: flex-start; justify-content: center; padding: 12vh 12px 64px;
+    }
+    .overlay.open { display: flex; }
+    .palette, .start-menu, #drawer {
+      background: var(--panel); border: 1px solid var(--line);
+    }
+    .palette {
+      width: min(720px, 100%); padding: 10px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    }
+    #palette-input {
+      width: 100%; height: 48px; border: 0; outline: none;
+      background: #151c23; color: var(--ink); padding: 0 14px;
+      font: inherit; font-size: 1.05rem;
+    }
+    #palette-status, #swarm-status, #match-meta {
+      margin: 8px 4px 2px; color: var(--muted); min-height: 1.2em;
+    }
+    .ok { color: var(--good); }
+    #match-list, #job-list, #shelf-list { display: grid; gap: 6px; }
+    .match, .job, .shelf-item { border-top: 1px solid var(--line); padding: 8px 0; }
+    .match.active { outline: 1px solid var(--accent); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    #drawer, .start-menu {
+      display: none; position: absolute; overflow: auto;
+      padding: 12px; z-index: 4;
+    }
+    #drawer.open, .start-menu.open { display: block; }
+    #drawer {
+      right: 12px; bottom: 12px; width: min(380px, calc(100% - 24px)); max-height: 52%;
+    }
+    .start-menu {
+      left: 12px; bottom: 12px; width: min(420px, calc(100% - 24px)); max-height: 60%;
+    }
+    #app-window {
+      display: none; position: absolute; left: 24px; top: 24px;
+      width: min(920px, calc(100% - 48px)); height: min(640px, calc(100% - 48px));
+      background: #0b1015; border: 1px solid var(--line); z-index: 5;
+    }
+    #app-window.open { display: grid; grid-template-rows: 36px 1fr; }
+    #app-window.max { left: 0; top: 0; width: 100%; height: 100%; }
+    #app-window header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 0 8px; background: var(--taskbar); cursor: move;
+    }
+    #app-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #app-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+    @media (max-width: 1024px) {
+      .desktop { padding: 10px; }
+      .hint { max-width: 100%; }
+      #app-window { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="desktop">
+    <p class="hint">
+      AetherOS Shell. Drücke <strong>Strg+Umschalt+P</strong>, tippe zum Beispiel
+      <em>DAW for Tekno Synths</em> und Enter. Lokale Programme starten sofort.
+      Systembefehle brauchen Freigabe. Alles Neue geht an den Swarm.
+    </p>
+    <p class="hint" id="host-status">Verbinde…</p>
+    <p class="hint" id="swarm-status">Swarm wird geladen…</p>
+    <section id="app-window">
+      <header id="app-drag">
+        <span id="app-title">Artefakt</span>
+        <span class="row-actions">
+          <button type="button" id="app-max">Maximieren</button>
+          <button type="button" id="app-close">Schließen</button>
+        </span>
+      </header>
+      <iframe id="app-frame" sandbox="allow-scripts allow-downloads" title="Swarm-Artefakt"></iframe>
+    </section>
+    <aside class="start-menu" id="start-menu">
+      <strong>Start</strong>
+      <div id="shelf-list"></div>
+    </aside>
+    <aside id="drawer">
+      <strong>Swarm-Jobs</strong>
+      <div id="job-list"></div>
+    </aside>
+  </main>
+  <footer class="taskbar">
+    <button type="button" id="start-btn">Start</button>
+    <button type="button" class="search" id="search-btn">Suchen oder Befehl eingeben  ·  Strg+Shift+P</button>
+    <button type="button" id="job-badge">Jobs 0</button>
+    <div id="clock">--:--</div>
+  </footer>
+  <div class="overlay" id="overlay">
+    <div class="palette" role="dialog" aria-label="Befehlspalette">
+      <input id="palette-input" type="text" maxlength="2000" placeholder="DAW for Tekno Synths" autocomplete="off" />
+      <div id="palette-status">Enter startet. Esc schließt.</div>
+      <div id="match-meta">Match: —</div>
+      <div id="match-list"></div>
+    </div>
+  </div>
+  <script>
+    const POLL_MS = 2000;
+    const state = {
+      token: "",
+      submitting: false,
+      matches: [],
+      matchIndex: 0,
+      lastFocus: null,
+      pollTimer: null,
+      pollInFlight: false,
+      drag: null,
+      previewSeq: 0,
+      previewTimer: null
+    };
+    const overlay = document.getElementById("overlay");
+    const input = document.getElementById("palette-input");
+    const statusEl = document.getElementById("palette-status");
+    const drawer = document.getElementById("drawer");
+    const startMenu = document.getElementById("start-menu");
+    const appWindow = document.getElementById("app-window");
+
+    function setStatus(text, ok) {
+      statusEl.textContent = text;
+      statusEl.className = ok ? "ok" : "";
+    }
+    function openPalette() {
+      state.lastFocus = document.activeElement;
+      overlay.classList.add("open");
+      input.value = "";
+      setStatus("Enter startet. Esc schließt.", false);
+      renderMatches([]);
+      input.focus();
+      previewMatches("");
+    }
+    function closePalette() {
+      overlay.classList.remove("open");
+      const target = state.lastFocus;
+      if (target && typeof target.focus === "function") target.focus();
+      else document.getElementById("search-btn").focus();
+    }
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          throw new Error("Zeitüberschreitung. Swarm antwortet nicht.");
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    async function getJson(url) {
+      const res = await fetchWithTimeout(url, {}, 4000);
+      if (!res.ok) throw new Error(url + " HTTP " + res.status);
+      return res.json();
+    }
+    async function postJson(url, body) {
+      const res = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.token
+        },
+        body: JSON.stringify(body || {})
+      }, 12000);
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
+      return payload;
+    }
+    async function deleteJson(url) {
+      const res = await fetchWithTimeout(url, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + state.token }
+      }, 4000);
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
+      return payload;
+    }
+    function openApp(url, title) {
+      document.getElementById("app-title").textContent = title || "Artefakt";
+      document.getElementById("app-frame").src = url;
+      appWindow.classList.add("open");
+    }
+    function closeApp() {
+      appWindow.classList.remove("open");
+      appWindow.classList.remove("max");
+      document.getElementById("app-frame").src = "about:blank";
+    }
+    function renderMatches(matches) {
+      state.matches = matches || [];
+      if (state.matchIndex >= state.matches.length) state.matchIndex = 0;
+      const list = document.getElementById("match-list");
+      list.replaceChildren();
+      state.matches.forEach((match, index) => {
+        const row = document.createElement("div");
+        row.className = "match" + (index === state.matchIndex ? " active" : "");
+        row.textContent = (match.match_type || "local") + " · " + (match.command || match.label);
+        list.append(row);
+      });
+    }
+    function schedulePreview(text) {
+      if (state.previewTimer) clearTimeout(state.previewTimer);
+      state.previewTimer = setTimeout(() => { previewMatches(text); }, 120);
+    }
+    async function previewMatches(text) {
+      const seq = ++state.previewSeq;
+      try {
+        const preview = await getJson("/local/palette/preview?text=" + encodeURIComponent(text));
+        if (seq !== state.previewSeq) return;
+        document.getElementById("match-meta").textContent =
+          "Match: " + (preview.match_type || preview.action || "—") +
+          " · " + (preview.command || preview.label || preview.message || "—");
+        renderMatches(preview.matches || []);
+      } catch (err) {
+        if (seq !== state.previewSeq) return;
+        document.getElementById("match-meta").textContent = String(err.message || err);
+      }
+    }
+    function renderJobs(jobs) {
+      const list = document.getElementById("job-list");
+      list.replaceChildren();
+      document.getElementById("job-badge").textContent = "Jobs " + jobs.length;
+      jobs.forEach((job) => {
+        const row = document.createElement("div");
+        row.className = "job";
+        const label = document.createElement("div");
+        label.textContent = "#" + job.id + " · " + job.status + " · " +
+          (job.runtime_sec || 0) + "s · " + (job.prompt || job.name);
+        row.append(label);
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+        if (job.status === "completed" && job.app_url) {
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.textContent = "Öffnen";
+          openBtn.addEventListener("click", () => openApp(job.app_url, job.prompt || job.name));
+          actions.append(openBtn);
+        }
+        if (job.status === "failed" || job.status === "completed") {
+          const retryBtn = document.createElement("button");
+          retryBtn.type = "button";
+          retryBtn.textContent = "Retry";
+          retryBtn.addEventListener("click", async () => {
+            try {
+              const result = await postJson("/local/swarm/retry/" + job.id, {});
+              await refreshDesk();
+              if (result.app_url) openApp(result.app_url, result.slug || job.prompt);
+            } catch (err) {
+              document.getElementById("swarm-status").textContent = String(err.message || err);
+            }
+          });
+          actions.append(retryBtn);
+        }
+        row.append(actions);
+        list.append(row);
+      });
+    }
+    function renderShelf(apps) {
+      const list = document.getElementById("shelf-list");
+      list.replaceChildren();
+      if (!apps.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "Noch keine Apps. Swarm erzeugt sie hier.";
+        list.append(empty);
+        return;
+      }
+      apps.forEach((app) => {
+        const row = document.createElement("div");
+        row.className = "shelf-item";
+        const label = document.createElement("div");
+        label.textContent = app.title || app.slug;
+        row.append(label);
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.textContent = "Öffnen";
+        openBtn.addEventListener("click", () => openApp(app.url, app.title || app.slug));
+        const exportBtn = document.createElement("button");
+        exportBtn.type = "button";
+        exportBtn.textContent = "HTML exportieren";
+        exportBtn.addEventListener("click", async () => {
+          try {
+            const res = await fetchWithTimeout("/desk/apps/" + app.slug + "/export", {}, 4000);
+            if (!res.ok) throw new Error("Export HTTP " + res.status);
+            const blob = await res.blob();
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = app.slug + ".html";
+            link.click();
+            URL.revokeObjectURL(link.href);
+          } catch (err) {
+            document.getElementById("swarm-status").textContent = String(err.message || err);
+          }
+        });
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "Entfernen";
+        removeBtn.addEventListener("click", async () => {
+          try {
+            await deleteJson("/desk/apps/" + app.slug);
+            await refreshDesk();
+          } catch (err) {
+            document.getElementById("swarm-status").textContent = String(err.message || err);
+          }
+        });
+        actions.append(openBtn, exportBtn, removeBtn);
+        row.append(actions);
+        list.append(row);
+      });
+    }
+    function activeJobs(jobs) {
+      return (jobs || []).filter((job) => job.status === "queued" || job.status === "running").length;
+    }
+    function stopPoll() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+    }
+    function startPoll() {
+      if (state.pollTimer) return;
+      state.pollTimer = setInterval(() => { refreshDesk(); }, POLL_MS);
+    }
+    async function refreshDesk() {
+      if (document.hidden || state.pollInFlight) return;
+      state.pollInFlight = true;
+      try {
+        const swarm = await getJson("/local/swarm");
+        document.getElementById("swarm-status").textContent = swarm.message || "Swarm bereit";
+        renderJobs(swarm.jobs || []);
+        renderShelf(swarm.apps || []);
+        if (activeJobs(swarm.jobs) > 0) startPoll();
+        else stopPoll();
+      } catch (err) {
+        document.getElementById("swarm-status").textContent =
+          "Swarm nicht erreichbar. " + String(err.message || err);
+      } finally {
+        state.pollInFlight = false;
+      }
+    }
+    async function boot() {
+      const session = await getJson("/local/desk-session");
+      state.token = session.token || "";
+      document.getElementById("host-status").textContent =
+        "Modus " + session.mode + " · Palette bereit";
+      await refreshDesk();
+    }
+    function tick() {
+      const now = new Date();
+      document.getElementById("clock").textContent =
+        now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    async function submitPalette(text) {
+      if (state.submitting) return;
+      state.submitting = true;
+      setStatus("Läuft…", false);
+      try {
+        const chosen = state.matches[state.matchIndex];
+        const payloadText = chosen && input.value.trim() === "" ? chosen.command : text;
+        const result = await postJson("/local/palette", { text: payloadText });
+        document.getElementById("swarm-status").textContent = result.message || "Fertig";
+        closePalette();
+        await refreshDesk();
+        if (result.action === "swarm") startPoll();
+        if (result.open && result.app_url) {
+          drawer.classList.add("open");
+          openApp(result.app_url, payloadText);
+        }
+      } catch (err) {
+        setStatus(String(err.message || err), false);
+      } finally {
+        state.submitting = false;
+      }
+    }
+    document.getElementById("search-btn").addEventListener("click", openPalette);
+    document.getElementById("start-btn").addEventListener("click", () => {
+      startMenu.classList.toggle("open");
+    });
+    document.getElementById("job-badge").addEventListener("click", () => {
+      drawer.classList.toggle("open");
+    });
+    document.getElementById("app-close").addEventListener("click", closeApp);
+    document.getElementById("app-max").addEventListener("click", () => {
+      appWindow.classList.toggle("max");
+    });
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) closePalette();
+    });
+    input.addEventListener("input", () => {
+      schedulePreview(input.value);
+    });
+    window.addEventListener("keydown", (event) => {
+      const key = String(event.key || "").toLowerCase();
+      if (event.ctrlKey && event.shiftKey && (key === "p" || event.code === "KeyP")) {
+        event.preventDefault();
+        openPalette();
+      }
+      if (event.key === "Escape") {
+        if (overlay.classList.contains("open")) closePalette();
+        else if (startMenu.classList.contains("open")) startMenu.classList.remove("open");
+        else if (appWindow.classList.contains("open")) closeApp();
+      }
+      if (!overlay.classList.contains("open")) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (state.matches.length) {
+          state.matchIndex = (state.matchIndex + 1) % state.matches.length;
+          renderMatches(state.matches);
+        }
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (state.matches.length) {
+          state.matchIndex = (state.matchIndex - 1 + state.matches.length) % state.matches.length;
+          renderMatches(state.matches);
+        }
+      }
+    });
+    input.addEventListener("keydown", async (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const text = input.value.trim();
+      const chosen = state.matches[state.matchIndex];
+      if (!text && !chosen) return;
+      await submitPalette(text || (chosen && chosen.command) || "");
+    });
+    const dragHandle = document.getElementById("app-drag");
+    dragHandle.addEventListener("mousedown", (event) => {
+      if (appWindow.classList.contains("max")) return;
+      const rect = appWindow.getBoundingClientRect();
+      state.drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    });
+    window.addEventListener("mousemove", (event) => {
+      if (!state.drag) return;
+      appWindow.style.left = Math.max(0, event.clientX - state.drag.dx) + "px";
+      appWindow.style.top = Math.max(0, event.clientY - state.drag.dy) + "px";
+    });
+    window.addEventListener("mouseup", () => { state.drag = null; });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshDesk();
+    });
+    boot().catch((err) => {
+      document.getElementById("host-status").textContent = String(err.message || err);
+    });
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

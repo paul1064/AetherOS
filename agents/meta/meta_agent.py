@@ -32,6 +32,7 @@ from aether_core import (  # noqa: E402
     update_meta_job,
     write_agent_state,
 )
+from aether_runtime import working_bash  # noqa: E402
 
 
 def log(message: str) -> None:
@@ -80,9 +81,10 @@ def build_subagent_image() -> None:
 
 def _run_job_locally(job_id: int, prompt_file: Path, output_path: Path, payload: dict) -> None:
     script_path = PROJECT_ROOT / "containers" / "subagent-base" / "run_subagent.sh"
-    if script_path.exists() and shutil.which("jq") is not None:
+    bash_path = working_bash()
+    if script_path.exists() and bash_path and shutil.which("jq") is not None:
         proc = subprocess.run(
-            ["bash", str(script_path), str(prompt_file), str(output_path)],
+            [bash_path, str(script_path), str(prompt_file), str(output_path)],
             text=True,
             capture_output=True,
             timeout=120,
