@@ -211,7 +211,7 @@
           "Authorization": "Bearer " + state.token
         },
         body: JSON.stringify(body || {})
-      }, 12000);
+      }, 50000);
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
       return payload;

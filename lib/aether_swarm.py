@@ -10,6 +10,8 @@ import re
 import secrets
 import shutil
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,8 @@ APP_CSP = (
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SEQUENCER_HINTS = ("sequencer", "909", "303", "step-seq", "step seq")
 ACTIVE_JOB_STATES = {"queued", "running"}
+GEMINI_TIMEOUT_SEC = 45
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 
 
 def desk_data_dir() -> Path:
@@ -96,18 +100,54 @@ def ollama_standby() -> bool:
     return False
 
 
+def _read_dotenv_value(name: str) -> str:
+    env_path = aether_core.AETHER_ROOT / ".env"
+    if not env_path.is_file():
+        return ""
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    prefix = f"{name}="
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or not line.startswith(prefix):
+            continue
+        return line[len(prefix) :].strip().strip('"').strip("'")
+    return ""
+
+
+def gemini_api_key() -> str:
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        value = os.environ.get(name, "").strip() or _read_dotenv_value(name)
+        if value:
+            return value
+    return ""
+
+
+def gemini_enabled() -> bool:
+    return bool(gemini_api_key()) and not aether_core.is_live_mode()
+
+
 def swarm_status() -> dict[str, Any]:
     standby = ollama_standby()
     bash_ok = working_bash() is not None
+    gemini = gemini_enabled()
+    offline = standby and not gemini
     message = "Swarm bereit"
-    if standby:
+    if gemini:
+        message = "Swarm bereit. Gemini erzeugt die App."
+    elif standby:
         message = (
             "Ollama ist offline/standby. Offline-Fallback aktiv. "
             "Für lokale Modelle: aether setup --install-ollama"
         )
+    elif not gemini and not aether_core.is_live_mode():
+        message = "Swarm bereit. Ohne GEMINI_API_KEY gilt der lokale Fallback."
     return {
         "ollama": "standby" if standby else "ready",
-        "offline": standby,
+        "gemini": "ready" if gemini else "off",
+        "offline": offline,
         "bash": "ready" if bash_ok else "missing",
         "message": message,
     }
@@ -122,6 +162,55 @@ def _escape_html(text: str) -> str:
     return (
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
     )
+
+
+def extract_html_document(text: str) -> str | None:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:html)?\s*", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+        cleaned = cleaned.strip()
+    lowered = cleaned.lower()
+    if "<html" not in lowered and "<!doctype html" not in lowered:
+        return None
+    if re.search(r"""<(?:script|link|img|iframe)[^>]+(?:src|href)\s*=\s*['"]https?://""", lowered):
+        return None
+    return cleaned
+
+
+def gemini_generate_html(prompt: str) -> str | None:
+    key = gemini_api_key()
+    if not key:
+        return None
+    model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    instruction = (
+        "Return only one complete offline HTML document. "
+        "Inline CSS and JavaScript only. No external URLs, CDNs, fonts, or network calls. "
+        "The app must work as a single file. User request:\n"
+        f"{prompt}"
+    )
+    payload = json.dumps(
+        {"contents": [{"parts": [{"text": instruction}]}]},
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=GEMINI_TIMEOUT_SEC) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+        return None
+    try:
+        text = str(body["candidates"][0]["content"]["parts"][0]["text"])
+    except (KeyError, IndexError, TypeError):
+        return None
+    return extract_html_document(text)
 
 
 def _tool_html(prompt: str) -> str:
@@ -146,13 +235,19 @@ def write_app(prompt: str, slug: str, job_id: int, offline: bool) -> Path:
         raise ValueError("invalid slug")
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / "index.html"
-    kind = "sequencer" if _wants_sequencer(prompt) else "tool"
-    if kind == "sequencer":
+    generated = gemini_generate_html(prompt) if gemini_enabled() else None
+    if generated:
+        target.write_text(generated, encoding="utf-8")
+        kind = "gemini"
+        title = prompt[:80] or "Aether App"
+    elif _wants_sequencer(prompt):
         source = aether_core.AETHER_ROOT / "desktop" / "desk" / "sequencer.html"
         target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        kind = "sequencer"
         title = "Aether 909+303"
     else:
         target.write_text(_tool_html(prompt), encoding="utf-8")
+        kind = "tool"
         title = prompt[:80] or "Aether Tool"
     manifest = {
         "slug": slug,
@@ -298,6 +393,7 @@ def run_swarm_job(prompt: str) -> dict[str, Any]:
         "slug": slug,
         "status": "completed",
         "offline": status["offline"],
+        "gemini": status.get("gemini", "off"),
         "artifact_url": app_url,
         "app_url": app_url,
         "open": True,

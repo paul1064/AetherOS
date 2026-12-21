@@ -8,9 +8,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "lib"))
 
 
-def _reload_swarm(monkeypatch, tmp_path: Path):
+def _reload_swarm(monkeypatch, tmp_path: Path, mode: str = "live"):
     monkeypatch.setenv("AETHER_ROOT", str(REPO_ROOT))
-    monkeypatch.setenv("AETHER_MODE", "live")
+    monkeypatch.setenv("AETHER_MODE", mode)
     monkeypatch.setenv("AETHER_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("AETHER_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.setenv("AETHER_LOG_DIR", str(tmp_path / "logs"))
@@ -49,5 +49,39 @@ def test_live_mode_without_ollama_row_uses_offline_fallback(monkeypatch, tmp_pat
     result = swarm.run_swarm_job("kleines offline tool")
     assert result["offline"] is True
     html = swarm.artifact_html(int(result["job_id"]))
+    assert html is not None
+    assert "Aether Tool" in html
+
+
+def test_host_gemini_html_is_used_when_key_and_model_succeed(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    core, swarm = _reload_swarm(monkeypatch, tmp_path, mode="host")
+    monkeypatch.setattr(
+        swarm,
+        "gemini_generate_html",
+        lambda _prompt: "<!doctype html><html><body><h1>Gemini App</h1></body></html>",
+    )
+    assert swarm.gemini_enabled() is True
+    result = swarm.run_swarm_job("baue einen lokalen mapper")
+    html = swarm.artifact_html(int(result["job_id"]))
+    assert html is not None
+    assert "Gemini App" in html
+    assert result["gemini"] == "ready"
+    assert core.fetch_meta_job(int(result["job_id"])) is not None
+
+
+def test_live_mode_ignores_gemini_key(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    _core, swarm = _reload_swarm(monkeypatch, tmp_path)
+    called = {"value": False}
+
+    def _fail(_prompt: str) -> str:
+        called["value"] = True
+        return "<!doctype html><html><body>nope</body></html>"
+
+    swarm.gemini_generate_html = _fail  # type: ignore[method-assign]
+    result = swarm.run_swarm_job("kleines offline tool")
+    html = swarm.artifact_html(int(result["job_id"]))
+    assert called["value"] is False
     assert html is not None
     assert "Aether Tool" in html
