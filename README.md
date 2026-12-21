@@ -233,14 +233,14 @@ sudo bash install/install-aetheros.sh --root-mount /mnt/aether-target
 
 ### Bootable Live USB ISO
 ```bash
-# Build a hybrid UEFI + Legacy BIOS Live USB ISO (Debian 12 amd64)
+# Build a hybrid UEFI (Secure Boot via Debian signed shim) + Legacy BIOS Live USB ISO
 sudo bash iso/build-iso.sh --profile minimal --output dist
 
-# Verify boot and AetherOS services inside QEMU (UEFI + BIOS)
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode both
+# Verify boot and AetherOS services inside QEMU (UEFI Secure Boot + UEFI + BIOS)
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
 ```
 
-See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for USB flashing (`dd`, Rufus, BalenaEtcher, Ventoy), persistence setup, and online extras (`aether setup`).
+See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for USB flashing (`dd`, Rufus, BalenaEtcher, Ventoy), Secure Boot details, persistence setup, and online extras (`aether setup`).
 
 ### Container-Only Mode
 ```bash
