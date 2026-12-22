@@ -131,6 +131,7 @@ def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list
 class SerialSession:
     def __init__(self, cmd: list[str], log_path: Path) -> None:
         self.log_path = log_path
+        self.log_file = log_path.open("w", encoding="utf-8", errors="replace")
         self.master_fd, slave_fd = pty.openpty()
         self.proc = subprocess.Popen(
             cmd,
@@ -141,7 +142,6 @@ class SerialSession:
         )
         os.close(slave_fd)
         self.buffer = ""
-        self.log_file = log_path.open("w", encoding="utf-8", errors="replace")
 
     def read_available(self, timeout: float = 0.5) -> str:
         readable, _, _ = select.select([self.master_fd], [], [], timeout)

@@ -667,6 +667,11 @@ PY
   echo "[OK] SHA256: ${iso_sha}"
   echo "[OK] Manifest: ${MANIFEST_PATH}"
   xorriso -indev "${ISO_PATH}" -report_el_torito plain -report_system_area plain
+
+  # Allow the unprivileged QEMU verifier to write logs/reports next to the ISO.
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    chown -R "${SUDO_USER}:${SUDO_USER}" "${OUTPUT_DIR}"
+  fi
 }
 
 main() {

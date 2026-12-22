@@ -113,9 +113,14 @@ jobs:
         run: |
           set -euo pipefail
           sudo bash iso/build-iso.sh --profile "${ISO_PROFILE}" --output dist
+          # The ISO build runs as root, so dist/ is otherwise unwritable for the
+          # unprivileged QEMU harness that writes serial logs and the JSON report.
+          sudo chown -R "$(id -u):$(id -g)" dist
           test -f "dist/${{ steps.meta.outputs.iso_name }}"
+          test -r "dist/${{ steps.meta.outputs.iso_name }}"
           test -f dist/SHA256SUMS
           test -f "dist/aetheros-live-$(tr -d '[:space:]' < VERSION)-amd64.manifest.json"
+          test -w dist
 
       - name: Verify ISO in QEMU (UEFI Secure Boot + UEFI + Legacy BIOS)
         run: |
