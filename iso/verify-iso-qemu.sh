@@ -8,7 +8,7 @@ ISO_PATH="${1:-}"
 shift || true
 
 if [[ -z "${ISO_PATH}" ]]; then
-  echo "usage: bash iso/verify-iso-qemu.sh <path-to-iso> [--mode uefi-secureboot|uefi|bios|both|all] [--timeout 360]"
+  echo "usage: bash iso/verify-iso-qemu.sh <path-to-iso> [--mode uefi-secureboot|uefi|bios|both|all] [--timeout 360] [--report path]"
   exit 1
 fi
 

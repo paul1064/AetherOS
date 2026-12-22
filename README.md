@@ -34,7 +34,7 @@ sudo dd if=dist/aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress
 
 See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for checksum verification, Windows flashing tools (Rufus DD mode, BalenaEtcher, Ventoy), optional USB persistence, and opt-in online extras (`aether setup`).
 
-You can also build and QEMU-verify `minimal` or `desktop` ISOs on demand via **Actions → `Build Bootable Live ISO`** (`.github/workflows/iso.yml`).
+You can also build and QEMU-verify `minimal` or `desktop` ISOs via **Actions → `Build Bootable Live ISO`** (`.github/workflows/iso.yml`). The workflow runs on `workflow_dispatch`, pull requests that touch `iso/**` or the workflow file, and on `v*` tags, where it attaches the ISO, `SHA256SUMS`, manifest, and QEMU report to the GitHub Release.
 
 ## 🌟 Key Features
 

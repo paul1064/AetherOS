@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved .gitignore with comprehensive patterns
 - Updated README.md with professional formatting
 
+### Fixed
+- ISO GitHub Actions workflow now runs on `v*` tags and ISO-related pull requests, defaults the build profile outside `workflow_dispatch`, frees runner disk, repairs chroot DNS, and attaches SHA256SUMS, manifest, and QEMU report to the matching GitHub Release
+
 ## [0.13.0] - 2026-04-06
 
 ### Added

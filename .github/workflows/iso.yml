@@ -11,39 +11,170 @@ on:
         options:
           - minimal
           - desktop
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "iso/**"
+      - ".github/workflows/iso.yml"
 
 permissions:
   contents: read
+
+concurrency:
+  group: iso-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-verify-iso:
     name: Build & QEMU-Verify Hybrid USB ISO
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    outputs:
+      profile: ${{ steps.meta.outputs.profile }}
+      iso_name: ${{ steps.meta.outputs.iso_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Resolve ISO profile and artifact names
+        id: meta
+        env:
+          INPUT_PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          profile="${INPUT_PROFILE:-minimal}"
+          case "${profile}" in
+            minimal|desktop) ;;
+            *)
+              echo "[ERROR] Unsupported ISO profile: ${profile}"
+              exit 1
+              ;;
+          esac
+          version="$(tr -d '[:space:]' < VERSION)"
+          iso_name="aetheros-live-${version}-amd64.iso"
+          {
+            echo "profile=${profile}"
+            echo "iso_name=${iso_name}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Using ISO profile=${profile} iso=${iso_name}"
+
+      - name: Free runner disk space for debootstrap, squashfs, and ISO
+        run: |
+          set -euo pipefail
+          echo "[INFO] Disk before cleanup:"
+          df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/powershell \
+            /usr/share/miniconda \
+            /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          echo "[INFO] Disk after cleanup:"
+          df -h /
+          avail_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
+          if [[ "${avail_kb}" -lt 10485760 ]]; then
+            echo "[ERROR] Need at least 10 GiB free for ISO build, have ${avail_kb} KiB"
+            exit 1
+          fi
+
       - name: Install ISO build and QEMU verification tools
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y \
             debootstrap debian-archive-keyring squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools \
-            ovmf qemu-system-x86
+            ovmf qemu-system-x86 rsync python3 ca-certificates
+
+      - name: Check OVMF firmware, KVM availability, and git safe.directory
+        run: |
+          set -euo pipefail
+          sudo git config --system --add safe.directory "${GITHUB_WORKSPACE}"
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          ls -l /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd
+          ls -l /usr/share/OVMF/OVMF_CODE_4M.ms.fd /usr/share/OVMF/OVMF_VARS_4M.ms.fd
+          if [[ -e /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "[INFO] /dev/kvm is available; QEMU will use KVM when the harness detects it."
+          else
+            echo "[WARN] /dev/kvm is unavailable; QEMU will fall back to TCG with extended timeouts."
+            if [[ -e /dev/kvm ]]; then
+              sudo chmod 666 /dev/kvm || true
+            fi
+          fi
 
       - name: Build hybrid USB Live ISO
+        env:
+          ISO_PROFILE: ${{ steps.meta.outputs.profile }}
         run: |
-          sudo bash iso/build-iso.sh --profile "${{ inputs.profile }}" --output dist
+          set -euo pipefail
+          sudo bash iso/build-iso.sh --profile "${ISO_PROFILE}" --output dist
+          test -f "dist/${{ steps.meta.outputs.iso_name }}"
+          test -f dist/SHA256SUMS
+          test -f "dist/aetheros-live-$(tr -d '[:space:]' < VERSION)-amd64.manifest.json"
 
       - name: Verify ISO in QEMU (UEFI Secure Boot + UEFI + Legacy BIOS)
         run: |
-          bash iso/verify-iso-qemu.sh dist/aetheros-live-*.iso --mode all --report dist/qemu-verification-report.json
+          set -euo pipefail
+          iso_path="dist/${{ steps.meta.outputs.iso_name }}"
+          timeout_secs=360
+          if [[ ! -e /dev/kvm || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            timeout_secs=900
+          fi
+          bash iso/verify-iso-qemu.sh "${iso_path}" --mode all --timeout "${timeout_secs}" --report dist/qemu-verification-report.json
 
       - name: Upload ISO, checksums, manifest, and QEMU report
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: aetheros-live-iso-${{ inputs.profile }}
+          name: aetheros-live-iso-${{ steps.meta.outputs.profile }}
+          if-no-files-found: warn
           path: |
             dist/aetheros-live-*.iso
             dist/SHA256SUMS
             dist/aetheros-live-*.manifest.json
             dist/qemu-verification-report.json
+            dist/qemu-*-serial.log
+
+  attach-release-assets:
+    name: Attach ISO assets to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-and-verify-iso
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified ISO artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: aetheros-live-iso-${{ needs.build-and-verify-iso.outputs.profile }}
+          path: dist
+
+      - name: Create or update GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          ISO_NAME: ${{ needs.build-and-verify-iso.outputs.iso_name }}
+        run: |
+          set -euo pipefail
+          test -f "dist/${ISO_NAME}"
+          test -f dist/SHA256SUMS
+          test -f dist/qemu-verification-report.json
+          manifest="dist/${ISO_NAME%.iso}.manifest.json"
+          test -f "${manifest}"
+          if ! gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release create "${TAG_NAME}" \
+              --verify-tag \
+              --title "AetherOS ${TAG_NAME}" \
+              --generate-notes
+          fi
+          gh release upload "${TAG_NAME}" \
+            "dist/${ISO_NAME}" \
+            dist/SHA256SUMS \
+            "${manifest}" \
+            dist/qemu-verification-report.json \
+            --clobber
