@@ -80,6 +80,11 @@ def test_systemd_units_non_blocking_network() -> None:
         assert "/home/" not in text, f"{unit_path.name} contains hardcoded /home/ path"
 
 
+def test_python_bins_resolve_symlinks() -> None:
+    desk = (REPO_ROOT / "bin" / "aether-desk").read_text(encoding="utf-8")
+    assert "Path(__file__).resolve()" in desk
+
+
 def test_bin_and_install_bash_scripts_resolve_symlinks() -> None:
     for rel_dir in ("bin", "install"):
         for script in sorted((REPO_ROOT / rel_dir).iterdir()):
@@ -111,8 +116,10 @@ def test_desktop_sway_and_waybar_configs_exist() -> None:
     desk_html = REPO_ROOT / "desktop" / "desk" / "index.html"
     assert sway_cfg.exists()
     assert "waybar" in sway_cfg.read_text(encoding="utf-8")
-    assert "aether-desk" in sway_cfg.read_text(encoding="utf-8")
+    sway_text = sway_cfg.read_text(encoding="utf-8")
+    assert "aether-desk" in sway_text
+    assert "bindsym $mod+p" in sway_text
     parsed = json.loads(waybar_sway.read_text(encoding="utf-8"))
     assert "sway/workspaces" in parsed["modules-left"]
     assert desk_html.exists()
-    assert "Aether Desk" in desk_html.read_text(encoding="utf-8")
+    assert "Strg+Shift+P" in desk_html.read_text(encoding="utf-8")

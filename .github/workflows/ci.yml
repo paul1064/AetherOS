@@ -67,10 +67,9 @@ jobs:
         run: |
           find lib/ agents/ -name "*.py" -exec python -m py_compile {} \;
       
-      - name: Run smoke tests
+      - name: Run pytest
         run: |
-          echo "Python version: $(python --version)"
-          python -c "import sys; sys.path.insert(0, '.'); print('Imports work')"
+          python -m pytest tests -q --tb=short
 
   security:
     name: Security Scan

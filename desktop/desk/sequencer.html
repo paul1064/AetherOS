@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Aether 909+303</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      background: #12181f;
+      color: #eef3f7;
+      font-family: "Segoe UI", sans-serif;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.2rem; }
+    .row { display: flex; gap: 6px; margin: 6px 0; align-items: center; }
+    .label { width: 52px; color: #9aabba; font-size: 0.85rem; }
+    button.step {
+      width: 28px;
+      height: 28px;
+      border: 1px solid #334250;
+      background: #24303a;
+      color: #eef3f7;
+      cursor: pointer;
+    }
+    button.step.on { background: #3aa0ff; color: #081018; }
+    button.step.play { outline: 2px solid #7dcea0; }
+    .controls { display: flex; gap: 8px; margin: 12px 0; }
+    button.ctrl {
+      background: #3aa0ff;
+      color: #081018;
+      border: 0;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Aether 909+303 · 4×16</h1>
+  <p>Offline Step-Sequencer. Kick, Hat, 303 A/B.</p>
+  <div class="controls">
+    <button class="ctrl" id="play" type="button">Play</button>
+    <button class="ctrl" id="stop" type="button">Stop</button>
+  </div>
+  <div id="grid"></div>
+  <script>
+    const tracks = ["Kick", "Hat", "303 A", "303 B"];
+    const steps = 16;
+    const state = tracks.map(() => Array(steps).fill(false));
+    state[0][0] = state[0][4] = state[0][8] = state[0][12] = true;
+    state[1][2] = state[1][6] = state[1][10] = state[1][14] = true;
+    state[2][0] = state[2][3] = state[2][8] = state[2][11] = true;
+    let timer = null;
+    let cursor = 0;
+    let audio = null;
+    const grid = document.getElementById("grid");
+    function ensureAudio() {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      return audio;
+    }
+    function beep(freq, dur, type) {
+      const ctx = ensureAudio();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    }
+    function render() {
+      grid.replaceChildren();
+      tracks.forEach((name, track) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = name;
+        row.append(label);
+        for (let step = 0; step < steps; step += 1) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "step" + (state[track][step] ? " on" : "") + (step === cursor && timer ? " play" : "");
+          btn.addEventListener("click", () => {
+            state[track][step] = !state[track][step];
+            render();
+          });
+          row.append(btn);
+        }
+        grid.append(row);
+      });
+    }
+    function tick() {
+      if (state[0][cursor]) beep(90, 0.12, "sine");
+      if (state[1][cursor]) beep(800, 0.04, "square");
+      if (state[2][cursor]) beep(196, 0.16, "sawtooth");
+      if (state[3][cursor]) beep(246, 0.16, "sawtooth");
+      cursor = (cursor + 1) % steps;
+      render();
+    }
+    document.getElementById("play").addEventListener("click", () => {
+      ensureAudio();
+      if (timer) return;
+      timer = setInterval(tick, 140);
+      tick();
+    });
+    document.getElementById("stop").addEventListener("click", () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+      cursor = 0;
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>

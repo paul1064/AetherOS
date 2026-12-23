@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-AetherOS transforms Linux into an AI-native operating environment with autonomous agents, self-healing, semantic memory, and capability-based governance—accessible via a unified CLI, REST API, live control dashboard, or terminal UI.
+AetherOS transforms Linux into an AI-native operating environment with autonomous agents, self-healing, semantic memory, and capability-based governance—accessible via Aether Desk, a unified CLI, REST API, or terminal UI.
 
 Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live USB image prioritizes minimalism, reversible tweaks, transparent health audits, and verifiable build provenance.
 
@@ -19,7 +19,7 @@ AetherOS ships a reproducible, hybrid **UEFI (Secure Boot via Debian signed shim
 - **Secure Boot ready:** uses Debian's Microsoft-UEFI-CA-signed chain (`shimx64.efi.signed` → `gcdx64.efi.signed` → signed `linux-image-amd64`), so laptops with locked BIOS settings can boot directly without disabling Secure Boot.
 - **Offline-capable live mode:** read-only OS payload in `/opt/aetheros` separated from writable state in `/var/lib/aetheros`, `/run/aetheros`, and `/var/log/aetheros`, with a built-in SQLite vector store and deterministic offline fallback planner.
 - **Live credentials:** `aether` / `aether` (passwordless `sudo`). TTY1 autologins into `aether-live-hub`.
-- **Live dashboard:** `http://127.0.0.1:8011/` (self-contained HTML, no external CDN dependencies).
+- **Aether Desk:** `http://127.0.0.1:8011/` or `bin/aether desk` (self-contained HTML, no external CDN dependencies).
 
 ```bash
 # Build the hybrid Live USB ISO (Debian 12 amd64)
@@ -106,6 +106,7 @@ bin/aether operator
 | `bin/aether recover` | Verify, restart stack, and export diagnostic report |
 | `bin/aether tweaks --status` | Inspect live mode, sysctl profile, privacy posture, and persistence |
 | `bin/aether hub` | Open interactive live USB hub menu |
+| `bin/aether desk` | Open Aether Desk |
 | `bin/aether setup --help` | Opt-in online setup for Ollama, Podman, Sway desktop, and ChromaDB |
 | `bin/aether shell "<prompt>"` | Submit request to the natural-language policy shell |
 | `bin/aether models --list` | List configured local LLM models |

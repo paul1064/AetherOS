@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# MIT License
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+try:
+    import curses
+except ImportError:  # pragma: no cover - Windows without windows-curses
+    curses = None  # type: ignore[assignment]
+
+
+def discover_project_root() -> Path:
+    for candidate in Path(__file__).resolve().parents:
+        if (candidate / "config" / "aether.yaml").exists():
+            return candidate
+    raise RuntimeError("Unable to determine AetherOS project root")
+
+
+PROJECT_ROOT = discover_project_root()
+sys.path.insert(0, str(PROJECT_ROOT / "lib"))
+
+from aether_api_client import api_get, api_post  # noqa: E402
+from aether_core import load_config  # noqa: E402
+from aether_desk import desk_snapshot, render_desk_lines  # noqa: E402
+
+
+def load_snapshot() -> dict:
+    try:
+        status = api_get("/status")
+        if not isinstance(status, dict):
+            status = {"error": "unexpected status payload"}
+    except Exception as exc:
+        status = {"error": str(exc)}
+    try:
+        verify = api_get("/verify")
+        if not isinstance(verify, dict):
+            verify = {}
+    except Exception:
+        verify = {}
+    try:
+        memories = api_get("/memory/recent")
+        if not isinstance(memories, list):
+            memories = []
+    except Exception:
+        memories = []
+    return desk_snapshot(status, verify, memories)
+
+
+def run_plain() -> int:
+    snapshot = load_snapshot()
+    print("\n".join(render_desk_lines(snapshot)))
+    print("Plain desk: type p/a/x/r/q")
+    while True:
+        try:
+            choice = input("desk> ").strip().lower()
+        except EOFError:
+            return 0
+        if choice in {"q", "quit"}:
+            return 0
+        if choice in {"r", "refresh", ""}:
+            snapshot = load_snapshot()
+            print("\n".join(render_desk_lines(snapshot)))
+            continue
+        if choice in {"p", "prompt"}:
+            text = input("intent> ").strip()
+            if text:
+                api_post("/shell/submit", {"text": text})
+            snapshot = load_snapshot()
+            print("\n".join(render_desk_lines(snapshot)))
+            continue
+        if choice in {"a", "approve", "x", "reject"}:
+            proposal_id = snapshot.get("proposal_id")
+            if proposal_id is None:
+                print("no proposal")
+                continue
+            action = "approve" if choice in {"a", "approve"} else "reject"
+            api_post(f"/proposals/{proposal_id}/{action}", {"note": f"{action} from Aether Desk"})
+            snapshot = load_snapshot()
+            print("\n".join(render_desk_lines(snapshot)))
+            continue
+        print("unknown command")
+
+
+def prompt_user(stdscr: "curses.window", label: str) -> str:
+    curses.echo()
+    height, width = stdscr.getmaxyx()
+    stdscr.addstr(height - 2, 0, " " * (width - 1))
+    stdscr.addstr(height - 2, 0, label[: width - 1])
+    stdscr.refresh()
+    value = stdscr.getstr(height - 1, 0, max(width - 1, 1)).decode("utf-8").strip()
+    curses.noecho()
+    return value
+
+
+def draw(stdscr: "curses.window", snapshot: dict, footer: str) -> None:
+    stdscr.erase()
+    height, width = stdscr.getmaxyx()
+    lines = render_desk_lines(snapshot, width=width)
+    for row, line in enumerate(lines):
+        if row >= height - 2:
+            break
+        try:
+            stdscr.addstr(row, 0, line[: max(width - 1, 1)])
+        except curses.error:
+            pass
+    try:
+        stdscr.addstr(height - 1, 0, footer[: max(width - 1, 1)])
+    except curses.error:
+        pass
+    stdscr.refresh()
+
+
+def run_curses(stdscr: "curses.window") -> int:
+    curses.curs_set(0)
+    stdscr.nodelay(True)
+    refresh_sec = int(load_config().raw["runtime"].get("operator_refresh_sec", 3))
+    last_refresh = 0.0
+    footer = "desk ready"
+    snapshot = load_snapshot()
+    while True:
+        now = time.time()
+        if now - last_refresh >= refresh_sec:
+            snapshot = load_snapshot()
+            last_refresh = now
+        draw(stdscr, snapshot, footer)
+        key = stdscr.getch()
+        if key == -1:
+            time.sleep(0.1)
+            continue
+        if key == ord("q"):
+            return 0
+        if key == ord("r"):
+            snapshot = load_snapshot()
+            footer = "refreshed"
+            last_refresh = time.time()
+        elif key == ord("p"):
+            text = prompt_user(stdscr, "Intent: ")
+            if text:
+                try:
+                    api_post("/shell/submit", {"text": text})
+                    footer = "intent queued"
+                except Exception as exc:
+                    footer = f"intent failed: {exc}"
+            snapshot = load_snapshot()
+        elif key in {ord("a"), ord("x")}:
+            proposal_id = snapshot.get("proposal_id")
+            action = "approve" if key == ord("a") else "reject"
+            if proposal_id is None:
+                footer = "no proposal"
+            else:
+                try:
+                    api_post(
+                        f"/proposals/{proposal_id}/{action}",
+                        {"note": f"{action} from Aether Desk"},
+                    )
+                    footer = f"{action}d proposal {proposal_id}"
+                except Exception as exc:
+                    footer = f"{action} failed: {exc}"
+            snapshot = load_snapshot()
+
+
+def main() -> int:
+    if curses is None or not sys.stdout.isatty():
+        return run_plain()
+    return int(curses.wrapper(run_curses))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

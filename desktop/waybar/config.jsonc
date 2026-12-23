@@ -7,7 +7,7 @@
   "modules-center": ["clock"],
   "modules-right": ["cpu", "memory", "network", "battery", "custom/api"],
   "custom/aether": {
-    "format": "AetherOS",
+    "format": "Aether Desk",
     "tooltip": false
   },
   "custom/api": {

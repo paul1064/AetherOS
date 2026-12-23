@@ -283,7 +283,7 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             (
                 "api_dashboard",
                 "curl -sf http://127.0.0.1:8011/",
-                lambda rc, out: rc == 0 and "AetherOS Live Control Dashboard" in out,
+                lambda rc, out: rc == 0 and "Strg+Shift+P" in out,
             ),
             (
                 "tweaks_status",
