@@ -23,6 +23,8 @@ Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live image focuse
 | `minimal` (default) | Debian 12 base, Linux kernel, NetworkManager, diagnostics, AetherOS core stack (10 services + SQLite vector store + HTTP dashboard on `127.0.0.1:8011`) | Fast USB boot, servers, recovery, QEMU/CI verification |
 | `desktop` | Everything in `minimal` plus Sway, Waybar, Foot, Fuzzel, `seatd` | Lightweight Wayland workstation session (`aether-session`) |
 
+CI builds the same ISO on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download.
+
 Build locally on Ubuntu 24.04 / Debian 12:
 
 ```bash

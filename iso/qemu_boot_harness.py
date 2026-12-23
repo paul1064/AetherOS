@@ -26,11 +26,22 @@ def strip_ansi(text: str) -> str:
     return ANSI_ESCAPE_RE.sub("", text)
 
 
+def kvm_available() -> bool:
+    return os.path.exists("/dev/kvm") and os.access("/dev/kvm", os.R_OK | os.W_OK)
+
+
+def qemu_accel_args() -> list[str]:
+    if kvm_available():
+        return ["-accel", "kvm", "-cpu", "host"]
+    return ["-accel", "tcg,thread=multi", "-cpu", "qemu64"]
+
+
 def find_ovmf_files() -> tuple[str, str]:
     candidates = [
         ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"),
         ("/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"),
         ("/usr/share/edk2/ovmf/OVMF_CODE.fd", "/usr/share/edk2/ovmf/OVMF_VARS.fd"),
+        ("/usr/share/qemu/OVMF_CODE_4M.fd", "/usr/share/qemu/OVMF_VARS_4M.fd"),
     ]
     for code, vars_file in candidates:
         if os.path.exists(code) and os.path.exists(vars_file):
@@ -43,6 +54,7 @@ def find_ovmf_secboot_files() -> tuple[str, str]:
         ("/usr/share/OVMF/OVMF_CODE_4M.ms.fd", "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"),
         ("/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"),
         ("/usr/share/OVMF/OVMF_CODE.secboot.fd", "/usr/share/OVMF/OVMF_VARS.ms.fd"),
+        ("/usr/share/qemu/OVMF_CODE_4M.ms.fd", "/usr/share/qemu/OVMF_VARS_4M.ms.fd"),
     ]
     for code, vars_file in candidates:
         if os.path.exists(code) and os.path.exists(vars_file):
@@ -51,12 +63,11 @@ def find_ovmf_secboot_files() -> tuple[str, str]:
 
 
 def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list[str]:
+    accel_args = qemu_accel_args()
+    print(f"[QEMU] accelerator={' '.join(accel_args)}")
     base = [
         "qemu-system-x86_64",
-        "-accel",
-        "tcg,thread=multi",
-        "-cpu",
-        "qemu64",
+        *accel_args,
         "-smp",
         "2",
         "-m",
@@ -120,6 +131,7 @@ def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list
 class SerialSession:
     def __init__(self, cmd: list[str], log_path: Path) -> None:
         self.log_path = log_path
+        self.log_file = log_path.open("w", encoding="utf-8", errors="replace")
         self.master_fd, slave_fd = pty.openpty()
         self.proc = subprocess.Popen(
             cmd,
@@ -130,7 +142,6 @@ class SerialSession:
         )
         os.close(slave_fd)
         self.buffer = ""
-        self.log_file = log_path.open("w", encoding="utf-8", errors="replace")
 
     def read_available(self, timeout: float = 0.5) -> str:
         readable, _, _ = select.select([self.master_fd], [], [], timeout)
@@ -231,27 +242,54 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             raise RuntimeError(f"Timed out waiting for login prompt ({boot_timeout}s)")
         result["checks"]["boot_login_prompt"] = {"ok": True}
 
+        login_timeout = 90.0 if not kvm_available() else 30.0
         session.send_line("aether")
-        if not session.wait_for("Password:", timeout=30.0):
+        if not session.wait_for("Password:", timeout=login_timeout):
             raise RuntimeError("Timed out waiting for Password prompt")
         session.send_line("aether")
-        if not session.wait_for("$", timeout=30.0):
+        if not session.wait_for("$", timeout=login_timeout):
             raise RuntimeError("Timed out waiting for shell prompt after login")
         result["checks"]["login"] = {"ok": True}
 
         # Give aether-api / aether-live-ready time to bind under QEMU TCG + SMM overhead
+        api_wait_secs = 180 if not kvm_available() else 90
         session.run_cmd(
-            "for i in $(seq 1 90); do curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null && break; sleep 1; done; curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null",
-            timeout=120.0,
+            (
+                f"for i in $(seq 1 {api_wait_secs}); do "
+                "curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null && break; "
+                "sleep 1; done; "
+                "curl -sf --max-time 2 http://127.0.0.1:8011/healthz >/dev/null"
+            ),
+            timeout=float(api_wait_secs + 60),
         )
 
         checks = [
             ("version", "aether version", lambda rc, out: rc == 0 and "AetherOS" in out),
-            ("verify_strict", "aether verify --strict", lambda rc, out: rc == 0 and "Core healthy: yes" in out),
-            ("api_healthz", "curl -sf http://127.0.0.1:8011/healthz", lambda rc, out: rc == 0 and '"status":"ok"' in out.replace(" ", "")),
-            ("api_manifest", "curl -sf http://127.0.0.1:8011/release/manifest", lambda rc, out: rc == 0 and '"name":"AetherOS"' in out.replace(" ", "")),
-            ("api_dashboard", "curl -sf http://127.0.0.1:8011/", lambda rc, out: rc == 0 and "Strg+Shift+P" in out),
-            ("tweaks_status", "aether tweaks --status", lambda rc, out: rc == 0 and "Mode: live" in out and "vm.swappiness = 10" in out),
+            (
+                "verify_strict",
+                "aether verify --strict",
+                lambda rc, out: rc == 0 and "Core healthy: yes" in out,
+            ),
+            (
+                "api_healthz",
+                "curl -sf http://127.0.0.1:8011/healthz",
+                lambda rc, out: rc == 0 and '"status":"ok"' in out.replace(" ", ""),
+            ),
+            (
+                "api_manifest",
+                "curl -sf http://127.0.0.1:8011/release/manifest",
+                lambda rc, out: rc == 0 and '"name":"AetherOS"' in out.replace(" ", ""),
+            ),
+            (
+                "api_dashboard",
+                "curl -sf http://127.0.0.1:8011/",
+                lambda rc, out: rc == 0 and "Strg+Shift+P" in out,
+            ),
+            (
+                "tweaks_status",
+                "aether tweaks --status",
+                lambda rc, out: rc == 0 and "Mode: live" in out and "vm.swappiness = 10" in out,
+            ),
         ]
         if mode == "uefi-secureboot":
             checks.insert(
@@ -269,7 +307,7 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
             if not ok:
                 raise RuntimeError(f"Check '{name}' failed (rc={rc}): {out[-300:]}")
 
-        # End-to-end multi-agent pipeline check (offline fallback planner -> approve -> executor -> audit)
+        # End-to-end pipeline: offline planner -> approve -> executor -> audit
         rc, out = session.run_cmd('aether-shell "show disk usage"', timeout=30.0)
         if rc != 0:
             raise RuntimeError(f"aether-shell submit failed: {out}")
@@ -288,7 +326,9 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
         exec_ok = rc == 0 and "Executed: 1" in prop_out and "exit_code=0" in prop_out
         result["checks"]["pipeline_execute"] = {"ok": exec_ok, "rc": rc, "output": prop_out[-500:]}
         if not exec_ok:
-            raise RuntimeError(f"Expected executed proposal with exit_code=0, got: {prop_out[-300:]}")
+            raise RuntimeError(
+                f"Expected executed proposal with exit_code=0, got: {prop_out[-300:]}"
+            )
 
         rc, audit_out = session.run_cmd("aether governance --audit", timeout=30.0)
         audit_ok = rc == 0 and "df -h" in audit_out and "success" in audit_out
@@ -325,13 +365,20 @@ def main() -> int:
     )
     parser.add_argument("--report", default="", help="Output JSON report path")
     parser.add_argument("--log-dir", default="", help="Directory for serial logs")
-    parser.add_argument("--timeout", type=int, default=360, help="Boot login prompt timeout (seconds)")
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=0,
+        help="Boot login prompt timeout (seconds). Default: 360 with KVM, 900 with TCG.",
+    )
     args = parser.parse_args()
 
     iso_path = os.path.abspath(args.iso_path)
     if not os.path.exists(iso_path):
         print(f"[ERROR] ISO not found: {iso_path}", file=sys.stderr)
         return 1
+
+    boot_timeout = args.timeout if args.timeout > 0 else (360 if kvm_available() else 900)
 
     iso_dir = Path(iso_path).parent
     report_path = Path(args.report) if args.report else (iso_dir / "qemu-verification-report.json")
@@ -343,7 +390,7 @@ def main() -> int:
         modes = ["uefi-secureboot", "uefi", "bios"]
     else:
         modes = [args.mode]
-    results = {mode: verify_mode(iso_path, mode, log_dir, args.timeout) for mode in modes}
+    results = {mode: verify_mode(iso_path, mode, log_dir, boot_timeout) for mode in modes}
 
     overall_pass = all(entry["status"] == "PASS" for entry in results.values())
     report = {
