@@ -75,7 +75,7 @@ OUTPUT_DIR="$(cd -- "${OUTPUT_DIR}" && pwd)"
 WORK_DIR="$(cd -- "${WORK_DIR}" && pwd)"
 
 VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")"
-GIT_COMMIT="$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "unknown")"
+GIT_COMMIT="$(git -c "safe.directory=${REPO_ROOT}" -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "unknown")"
 ISO_NAME="aetheros-live-${VERSION}-${ARCH}.iso"
 ISO_PATH="${OUTPUT_DIR}/${ISO_NAME}"
 MANIFEST_PATH="${OUTPUT_DIR}/aetheros-live-${VERSION}-${ARCH}.manifest.json"
@@ -116,7 +116,7 @@ log_step() {
 preflight_check() {
   log_step "1/9 Preflight host tool check"
   local missing=0
-  for cmd in debootstrap mksquashfs xorriso grub-mkstandalone mkfs.vfat mcopy mmd; do
+  for cmd in debootstrap mksquashfs xorriso grub-mkstandalone mkfs.vfat mcopy mmd rsync python3; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
       echo "[ERROR] Missing required host tool: ${cmd}"
       missing=1
@@ -150,6 +150,25 @@ bootstrap_rootfs() {
   debootstrap "${debootstrap_args[@]}" "${SUITE}" "${CHROOT_DIR}" "${MIRROR}"
 }
 
+install_chroot_resolv_conf() {
+  # GitHub-hosted Ubuntu 24.04 runners use systemd-resolved (127.0.0.53).
+  # That stub address is unreachable inside the debootstrap chroot, so APT
+  # would fail during package installation unless we install routable DNS.
+  local dest="${CHROOT_DIR}/etc/resolv.conf"
+  rm -f "${dest}"
+  if [[ -s /run/systemd/resolve/resolv.conf ]]; then
+    cp /run/systemd/resolve/resolv.conf "${dest}"
+  elif [[ -e /etc/resolv.conf ]]; then
+    cp -L /etc/resolv.conf "${dest}"
+  fi
+  if [[ ! -s "${dest}" ]] || grep -Eq 'nameserver[[:space:]]+127\.' "${dest}"; then
+    cat > "${dest}" <<'EOF'
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+EOF
+  fi
+}
+
 mount_chroot() {
   mount --bind /proc "${CHROOT_DIR}/proc"
   mount --bind /sys "${CHROOT_DIR}/sys"
@@ -172,7 +191,7 @@ exit 101
 EOF
   chmod 0755 "${CHROOT_DIR}/usr/sbin/policy-rc.d"
 
-  cp /etc/resolv.conf "${CHROOT_DIR}/etc/resolv.conf"
+  install_chroot_resolv_conf
   mount_chroot
 
   local base_pkgs=(
@@ -648,6 +667,11 @@ PY
   echo "[OK] SHA256: ${iso_sha}"
   echo "[OK] Manifest: ${MANIFEST_PATH}"
   xorriso -indev "${ISO_PATH}" -report_el_torito plain -report_system_area plain
+
+  # Allow the unprivileged QEMU verifier to write logs/reports next to the ISO.
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    chown -R "${SUDO_USER}:${SUDO_USER}" "${OUTPUT_DIR}"
+  fi
 }
 
 main() {
