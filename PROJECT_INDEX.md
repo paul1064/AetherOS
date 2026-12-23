@@ -9,6 +9,7 @@
 - `bin/aether-recover`: recover and export report
 - `bin/aether-status`: local state summary
 - `bin/aether-operator`: TUI operator console
+- `bin/aether-desk`: Aether Desk
 
 ## Runtime services
 

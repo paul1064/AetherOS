@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, cast
@@ -31,6 +32,7 @@ from aether_core import (
     list_models,
     load_config,
     load_memory_graph,
+    propose_command,
     recent_audit,
     recent_events,
     recent_long_term_memories,
@@ -41,8 +43,24 @@ from aether_core import (
     update_governance_profile,
     vector_backend_name,
 )
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from aether_desk import load_desk_html
+from aether_palette import launch_resolved, preview_palette_command, resolve_palette_command
+from aether_swarm import (
+    APP_CSP,
+    PROMPT_MAX_CHARS,
+    artifact_html,
+    delete_app,
+    list_apps,
+    read_app_html,
+    read_manifest,
+    retry_swarm_job,
+    run_swarm_job,
+    serialize_job,
+    swarm_status,
+    valid_slug,
+)
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 
@@ -98,178 +116,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="AetherOS Local Control API", version="0.13.0", lifespan=lifespan)
 
-LIVE_DASHBOARD_HTML = """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AetherOS Live Control Dashboard</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0b1120;
-      --card: #111827;
-      --border: #1f2937;
-      --text: #e5e7eb;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --err: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      background: var(--bg);
-      color: var(--text);
-      padding: 24px;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 16px;
-      margin-bottom: 20px;
-    }
-    h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
-    .meta { color: var(--muted); font-size: 0.85rem; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-    }
-    .card h2 {
-      margin: 0 0 10px 0;
-      font-size: 0.95rem;
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
-    .badge { padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; }
-    .ok { background: rgba(34,197,94,.18); color: var(--ok); }
-    .warn { background: rgba(245,158,11,.18); color: var(--warn); }
-    .err { background: rgba(239,68,68,.18); color: var(--err); }
-    pre { margin: 0; white-space: pre-wrap; font-size: 0.78rem; color: var(--muted); }
-    button {
-      background: var(--card);
-      border: 1px solid var(--accent);
-      color: var(--accent);
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div>
-      <h1>AetherOS Live Control Dashboard</h1>
-      <div class="meta" id="meta">Loading runtime state...</div>
-    </div>
-    <button onclick="refresh()">Refresh</button>
-  </header>
-  <main class="grid">
-    <section class="card">
-      <h2>System Verify</h2>
-      <div id="verify">Loading...</div>
-    </section>
-    <section class="card">
-      <h2>Agents</h2>
-      <table id="agents"><tr><th>Agent</th><th>Desired</th><th>Actual</th></tr></table>
-    </section>
-    <section class="card">
-      <h2>Models</h2>
-      <table id="models"><tr><th>Model</th><th>Role</th><th>Installed</th></tr></table>
-    </section>
-    <section class="card">
-      <h2>Governance Profiles</h2>
-      <table id="gov"><tr><th>Source</th><th>Profile</th></tr></table>
-    </section>
-    <section class="card">
-      <h2>Latest Plan &amp; Proposal</h2>
-      <pre id="plan">Loading...</pre>
-    </section>
-    <section class="card">
-      <h2>Release Manifest</h2>
-      <pre id="manifest">Loading...</pre>
-    </section>
-  </main>
-  <script>
-    function badge(val) {
-      const v = String(val || "").toLowerCase();
-      const cls = ["ok", "active", "running", "present", "true"].includes(v)
-        ? "ok"
-        : (["standby", "starting", "optional", "absent", "false"].includes(v) ? "warn" : "err");
-      return `<span class="badge ${cls}">${v}</span>`;
-    }
-    async function getJson(url) {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-      return res.json();
-    }
-    async function refresh() {
-      try {
-        const [status, manifest, models, gov, verify] = await Promise.all([
-          getJson("/status"),
-          getJson("/release/manifest"),
-          getJson("/models"),
-          getJson("/governance/profiles"),
-          getJson("/verify").catch(() => null),
-        ]);
-        document.getElementById("manifest").textContent = JSON.stringify(manifest, null, 2);
-        const mode = verify ? verify.mode : "unknown";
-        const vec = verify ? verify.vector_backend : "unknown";
-        document.getElementById("meta").textContent = `mode=${mode} | vector=${vec}`;
-        if (verify) {
-          document.getElementById("verify").innerHTML =
-            `Core healthy: ${badge(verify.healthy)}<br>` +
-            `API: ${badge(verify.api.status)}<br>` +
-            `Persistence: ${badge(verify.persistence.status)}`;
-        } else {
-          document.getElementById("verify").textContent = "Verification endpoint unavailable";
-        }
-        document.getElementById("agents").innerHTML =
-          "<tr><th>Agent</th><th>Desired</th><th>Actual</th></tr>" +
-          status.agents.map(
-            a => `<tr><td>${a.agent_name}</td><td>${a.desired_state}</td>` +
-                 `<td>${badge(a.actual_state)}</td></tr>`
-          ).join("");
-        document.getElementById("models").innerHTML =
-          "<tr><th>Model</th><th>Role</th><th>Installed</th></tr>" +
-          models.map(
-            m => `<tr><td>${m.model_name}</td><td>${m.role}</td>` +
-                 `<td>${badge(Boolean(m.installed))}</td></tr>`
-          ).join("");
-        document.getElementById("gov").innerHTML =
-          "<tr><th>Source</th><th>Profile</th></tr>" +
-          gov.map(
-            g => `<tr><td>${g.source_name}</td><td>${g.capability_profile}</td></tr>`
-          ).join("");
-        document.getElementById("plan").textContent = JSON.stringify({
-          latest_plan: status.latest_plan,
-          latest_proposal: status.latest_proposal,
-        }, null, 2);
-      } catch (err) {
-        document.getElementById("meta").textContent = "Error: " + err.message;
-      }
-    }
-    refresh();
-    setInterval(refresh, 5000);
-  </script>
-</body>
-</html>
-"""
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
 class SubmitPromptRequest(BaseModel):
@@ -309,9 +156,30 @@ def row_to_dict(row: Any) -> dict[str, Any] | None:
     return dict(row) if row is not None else None
 
 
+def run_python_bin(script_name: str, *args: str, timeout: int) -> subprocess.CompletedProcess[str]:
+    script = AETHER_ROOT / "bin" / script_name
+    return subprocess.run(
+        [sys.executable, str(script), *args],
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+    )
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard() -> str:
-    return LIVE_DASHBOARD_HTML
+    return load_desk_html()
+
+
+@app.get("/local/desk-session")
+def desk_session(request: Request) -> dict[str, str]:
+    host = request.client.host if request.client else ""
+    if host not in LOOPBACK_HOSTS:
+        raise HTTPException(status_code=403, detail="Desk session is loopback-only")
+    return {
+        "token": ensure_api_token(),
+        "mode": "live" if is_live_mode() else "host",
+    }
 
 
 @app.get("/healthz")
@@ -340,6 +208,134 @@ def status() -> dict[str, Any]:
 def shell_submit(request: SubmitPromptRequest) -> dict[str, str]:
     emit_event("user.prompt.received", "aether-api", {"text": request.text})
     return {"status": "queued", "text": request.text}
+
+
+def _reject_long_prompt(text: str) -> None:
+    if len(text) > PROMPT_MAX_CHARS:
+        raise HTTPException(status_code=400, detail="Prompt zu lang (max. 2000 Zeichen)")
+
+
+def _app_html_response(html: str) -> HTMLResponse:
+    return HTMLResponse(
+        html,
+        headers={
+            "Content-Security-Policy": APP_CSP,
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
+
+
+@app.get("/local/palette/preview")
+def palette_preview(text: str = Query(default="")) -> dict[str, Any]:
+    _reject_long_prompt(text)
+    return preview_palette_command(text)
+
+
+@app.post("/local/palette", dependencies=[Depends(require_api_token)])
+def palette_submit(request: SubmitPromptRequest) -> dict[str, Any]:
+    _reject_long_prompt(request.text)
+    resolved = resolve_palette_command(request.text)
+    action = str(resolved.get("action"))
+    if action == "invalid":
+        raise HTTPException(status_code=400, detail=str(resolved.get("message")))
+    if action == "launch":
+        launch_resolved(resolved)
+        emit_event(
+            "palette.launch",
+            "aether-api",
+            {"label": resolved.get("label"), "text": request.text},
+        )
+    elif action == "proposal":
+        proposal_id = propose_command(
+            source="aether-desk",
+            user_input=request.text,
+            proposed_command=str(resolved.get("command") or request.text),
+            reason="Desk palette requires approval before shell execution",
+            needs_confirmation=True,
+        )
+        resolved["proposal_id"] = proposal_id
+        resolved["open"] = False
+        emit_event(
+            "palette.proposal",
+            "aether-api",
+            {"proposal_id": proposal_id, "text": request.text},
+        )
+    elif action == "swarm":
+        emit_event("user.prompt.received", "aether-api", {"text": request.text})
+        swarm = run_swarm_job(request.text.strip())
+        resolved.update(swarm)
+    return resolved
+
+
+@app.get("/local/swarm")
+def local_swarm() -> dict[str, Any]:
+    payload = swarm_status()
+    jobs = [serialize_job(row) for row in fetch_meta_jobs(limit=20)]
+    payload["jobs"] = jobs
+    payload["active_jobs"] = sum(1 for job in jobs if job.get("active"))
+    payload["apps"] = list_apps()
+    return payload
+
+
+@app.post("/local/swarm/retry/{job_id}", dependencies=[Depends(require_api_token)])
+def local_swarm_retry(job_id: int) -> dict[str, Any]:
+    try:
+        return retry_swarm_job(job_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Job not found") from exc
+
+
+@app.get("/local/artifacts/{job_id}")
+def local_artifact(job_id: int) -> HTMLResponse:
+    html = artifact_html(job_id)
+    if html is None:
+        raise HTTPException(status_code=404, detail="Artifact not found")
+    return _app_html_response(html)
+
+
+@app.get("/desk/apps")
+def desk_apps() -> dict[str, Any]:
+    return {"apps": list_apps()}
+
+
+@app.get("/desk/apps/{slug}/index.html")
+def desk_app_index(slug: str) -> HTMLResponse:
+    if not valid_slug(slug):
+        raise HTTPException(status_code=400, detail="Invalid slug")
+    html = read_app_html(slug)
+    if html is None:
+        raise HTTPException(status_code=404, detail="App not found")
+    return _app_html_response(html)
+
+
+@app.get("/desk/apps/{slug}/export")
+def desk_app_export(slug: str) -> Response:
+    if not valid_slug(slug):
+        raise HTTPException(status_code=400, detail="Invalid slug")
+    html = read_app_html(slug)
+    manifest = read_manifest(slug)
+    if html is None or manifest is None:
+        raise HTTPException(status_code=404, detail="App not found")
+    filename = f"{slug}.html"
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Security-Policy": APP_CSP,
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@app.delete("/desk/apps/{slug}", dependencies=[Depends(require_api_token)])
+def desk_app_delete(slug: str) -> dict[str, str]:
+    if not valid_slug(slug):
+        raise HTTPException(status_code=400, detail="Invalid slug")
+    if not delete_app(slug):
+        raise HTTPException(status_code=404, detail="App not found")
+    return {"status": "deleted", "slug": slug}
 
 
 @app.get("/plans/latest")
@@ -395,12 +391,7 @@ def proposal_reject(proposal_id: int, request: NoteRequest) -> dict[str, Any]:
     dependencies=[Depends(require_api_token)],
 )
 def multimodal_screenshot() -> dict[str, Any]:
-    result = subprocess.run(
-        [str(AETHER_ROOT / "bin" / "aether-screenshot")],
-        text=True,
-        capture_output=True,
-        timeout=120,
-    )
+    result = run_python_bin("aether-screenshot", timeout=120)
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode != 0:
         error_detail = output or "screenshot failed"
@@ -410,12 +401,7 @@ def multimodal_screenshot() -> dict[str, Any]:
 
 @app.post("/multimodal/stt", dependencies=[Depends(require_api_token)])
 def multimodal_stt(request: SpeechRequest) -> dict[str, Any]:
-    result = subprocess.run(
-        [str(AETHER_ROOT / "bin" / "aether-stt"), request.audio_path],
-        text=True,
-        capture_output=True,
-        timeout=300,
-    )
+    result = run_python_bin("aether-stt", request.audio_path, timeout=300)
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode != 0:
         error_detail = output or "stt failed"
@@ -518,12 +504,7 @@ def model_get(model_name: str) -> dict[str, Any]:
 
 @app.post("/models/pull", dependencies=[Depends(require_api_token)])
 def models_pull(request: ModelPullRequest) -> dict[str, Any]:
-    result = subprocess.run(
-        [str(AETHER_ROOT / "bin" / "aether-models"), "--pull", request.model_name],
-        text=True,
-        capture_output=True,
-        timeout=7200,
-    )
+    result = run_python_bin("aether-models", "--pull", request.model_name, timeout=7200)
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode != 0:
         error_detail = output or "model pull failed"
@@ -533,12 +514,7 @@ def models_pull(request: ModelPullRequest) -> dict[str, Any]:
 
 @app.get("/verify")
 def verify() -> dict[str, Any]:
-    result = subprocess.run(
-        [str(AETHER_ROOT / "bin" / "aether-verify"), "--json"],
-        text=True,
-        capture_output=True,
-        timeout=180,
-    )
+    result = run_python_bin("aether-verify", "--json", timeout=180)
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode != 0:
         error_detail = output or "verification failed"
@@ -548,12 +524,7 @@ def verify() -> dict[str, Any]:
 
 @app.post("/reports/export", dependencies=[Depends(require_api_token)])
 def reports_export() -> dict[str, Any]:
-    result = subprocess.run(
-        [str(AETHER_ROOT / "bin" / "aether-report")],
-        text=True,
-        capture_output=True,
-        timeout=300,
-    )
+    result = run_python_bin("aether-report", timeout=300)
     output = (result.stdout + "\n" + result.stderr).strip()
     if result.returncode != 0:
         error_detail = output or "report export failed"

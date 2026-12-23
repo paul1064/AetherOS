@@ -33,6 +33,7 @@ bar {
 bindsym $mod+Return exec $term
 bindsym $mod+d exec $menu
 bindsym $mod+o exec $term --app-id aether-desk -e aether-desk
+bindsym $mod+p exec $term --app-id aether-desk -e aether-desk
 bindsym $mod+Shift+o exec $term --app-id aether-operator -e aether-operator
 bindsym $mod+a exec $term --app-id aether-status -e aether-status
 bindsym $mod+h exec $term --app-id aether-hub -e aether-live-hub
