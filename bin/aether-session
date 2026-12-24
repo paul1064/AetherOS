@@ -30,28 +30,101 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XKB_DEFAULT_LAYOUT || true
 fi
 
-if command -v Hyprland >/dev/null 2>&1; then
-  exec Hyprland -c "${PROJECT_ROOT}/desktop/hypr/hyprland.conf"
-fi
-
-if command -v sway >/dev/null 2>&1; then
-  SWAY_CFG="/etc/aetheros/sway.conf"
-  if [[ ! -f "${SWAY_CFG}" ]]; then
-    SWAY_CFG="${PROJECT_ROOT}/desktop/sway/config"
+detect_virt() {
+  if command -v systemd-detect-virt >/dev/null 2>&1; then
+    systemd-detect-virt --vm 2>/dev/null || true
+    return 0
   fi
+  if [[ -r /sys/class/dmi/id/sys_vendor ]] && grep -qiE 'qemu|kvm|bochs|virtualbox|vmware' /sys/class/dmi/id/sys_vendor; then
+    echo "qemu"
+    return 0
+  fi
+  echo "none"
+}
 
-  SWAY_ARGS=()
-  if [[ -f "${SWAY_CFG}" ]]; then
-    SWAY_ARGS+=("-c" "${SWAY_CFG}")
+want_software_renderer() {
+  local virt="${1:-none}"
+  if [[ "${AETHER_WLR_RENDERER:-}" == "pixman" ]] || [[ "${WLR_RENDERER:-}" == "pixman" ]]; then
+    return 0
+  fi
+  if [[ "${AETHER_WLR_RENDERER:-}" == "gles2" ]]; then
+    return 1
+  fi
+  if grep -qw nomodeset /proc/cmdline 2>/dev/null; then
+    return 0
+  fi
+  if [[ ! -e /dev/dri/card0 ]]; then
+    return 0
+  fi
+  case "${virt}" in
+    ""|none) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+apply_software_renderer() {
+  export WLR_RENDERER=pixman
+  export WLR_NO_HARDWARE_CURSORS=1
+}
+
+run_sway() {
+  local sway_cfg="/etc/aetheros/sway.conf"
+  local -a sway_args=()
+  if [[ ! -f "${sway_cfg}" ]]; then
+    sway_cfg="${PROJECT_ROOT}/desktop/sway/config"
+  fi
+  if [[ -f "${sway_cfg}" ]]; then
+    sway_args+=("-c" "${sway_cfg}")
   fi
 
   # Support NVIDIA/hybrid laptops without crashing when proprietary module is loaded
   if [[ "${AETHER_SWAY_UNSUPPORTED_GPU:-0}" == "1" ]] || [[ -d /proc/driver/nvidia ]]; then
     export WLR_NO_HARDWARE_CURSORS=1
-    SWAY_ARGS+=("--unsupported-gpu")
+    sway_args+=("--unsupported-gpu")
   fi
 
-  exec sway "${SWAY_ARGS[@]}" "$@"
+  sway "${sway_args[@]}" "$@"
+}
+
+if [[ "${AETHER_SESSION_DRY_RUN:-0}" == "1" ]]; then
+  virt="$(detect_virt)"
+  if want_software_renderer "${virt}"; then
+    echo "renderer=pixman virt=${virt}"
+  else
+    echo "renderer=gles2 virt=${virt}"
+  fi
+  exit 0
+fi
+
+if command -v Hyprland >/dev/null 2>&1; then
+  exec Hyprland -c "${PROJECT_ROOT}/desktop/hypr/hyprland.conf"
+fi
+
+if command -v sway >/dev/null 2>&1; then
+  virt="$(detect_virt)"
+  started_with_pixman=0
+  if want_software_renderer "${virt}"; then
+    apply_software_renderer
+    started_with_pixman=1
+    echo "[INFO] Starting Sway with the pixman software renderer (virt=${virt})." >&2
+  fi
+
+  set +e
+  run_sway "$@"
+  rc=$?
+  set -e
+
+  # A clean exit means the user left the session. Retry pixman only after a crash
+  # or a failed GLES start so real hardware keeps acceleration.
+  if [[ "${rc}" -ne 0 && "${started_with_pixman}" -eq 0 ]]; then
+    echo "[WARN] Sway exited with status ${rc}; retrying with pixman software rendering." >&2
+    apply_software_renderer
+    set +e
+    run_sway "$@"
+    rc=$?
+    set -e
+  fi
+  exit "${rc}"
 fi
 
 echo "[ERROR] Neither Hyprland nor sway is installed. Run: sudo aether setup --install-desktop"

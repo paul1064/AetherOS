@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Graphical live ISO ships Chromium and opens the web desk at `http://127.0.0.1:8011/`
+- `aether-web-desk` waits for the local API, keeps the Chromium sandbox, and reopens with `Super+P`
 - Aether Desk as the primary local UX (`aether desk`, web UI at `/`, desktop autostart)
 - Command palette (`Ctrl+Shift+P`) with app launch, swarm jobs, artifact open, and offline fallback
 - Loopback-only `/local/desk-session` for the desk to approve or reject proposals
@@ -24,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API helper scripts run through `sys.executable`, so `/verify` works on Windows
 
 ### Changed
+- `v*` ISO releases and pull-request ISO CI build the `desktop` profile instead of `minimal`
+- Graphical TTY1 starts `aether-session` and falls back to the text live hub if Sway cannot run
+- Sway uses pixman in VMs or after a failed GLES start, and keeps hardware rendering on real GPUs
 - Improved .gitignore with comprehensive patterns
 - Updated README.md with professional formatting
 

@@ -247,7 +247,17 @@ EOF
   )
 
   if [[ "${PROFILE}" == "desktop" ]]; then
-    base_pkgs+=(sway waybar foot fuzzel seatd fonts-dejavu-core libgl1-mesa-dri)
+    base_pkgs+=(
+      sway
+      waybar
+      foot
+      fuzzel
+      seatd
+      chromium
+      fonts-dejavu-core
+      fonts-liberation
+      libgl1-mesa-dri
+    )
   fi
 
   chroot "${CHROOT_DIR}" env DEBIAN_FRONTEND=noninteractive apt-get update
@@ -377,6 +387,15 @@ install_aetheros_payload() {
 
   if [[ "${PROFILE}" == "desktop" ]]; then
     chroot "${CHROOT_DIR}" env AETHER_USER="${LIVE_USER}" bash /opt/aetheros/install/install-desktop-session.sh
+    # Keep /bin/login and bash_profile unchanged so Drop-to-Bash can merge independently.
+    # profile.d runs first on the TTY1 login shell and starts the graphical session.
+    cat > "${CHROOT_DIR}/etc/profile.d/zz-aetheros-live-session.sh" <<'EOF'
+if [[ -z "${AETHER_LIVE_SESSION_ACTIVE:-}" ]] && [[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]] && command -v aether-live-login >/dev/null 2>&1; then
+  export AETHER_LIVE_SESSION_ACTIVE=1
+  exec aether-live-login
+fi
+EOF
+    chmod 0644 "${CHROOT_DIR}/etc/profile.d/zz-aetheros-live-session.sh"
   fi
 
   chroot "${CHROOT_DIR}" bash /opt/aetheros/install/install-systemd-units.sh \
@@ -667,6 +686,10 @@ PY
   echo "[OK] Size : ${iso_size} bytes"
   echo "[OK] SHA256: ${iso_sha}"
   echo "[OK] Manifest: ${MANIFEST_PATH}"
+  if [[ "${iso_size}" -gt 2147483648 ]]; then
+    echo "[ERROR] ISO is ${iso_size} bytes, which exceeds GitHub's 2 GiB release-asset limit."
+    exit 1
+  fi
   xorriso -indev "${ISO_PATH}" -report_el_torito plain -report_system_area plain
 
   # Allow the unprivileged QEMU verifier to write logs/reports next to the ISO.
