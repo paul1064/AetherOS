@@ -18,6 +18,9 @@ if [[ -d "${PROJECT_ROOT}/.venv/bin" ]]; then
   export PATH="${PROJECT_ROOT}/.venv/bin:${PATH}"
 fi
 
+# Nested login shells on TTY1 must not relaunch the hub over a Drop-to-Bash session.
+export AETHER_LIVE_HUB_ACTIVE=1
+
 print_banner() {
   local version ip_addr api_state pers_state active_count
   version="$(cat "${PROJECT_ROOT}/VERSION" 2>/dev/null || echo "unknown")"
@@ -140,7 +143,9 @@ main() {
         read -r -p "Press Enter to continue..." _ || true
         ;;
       b|B)
-        exec bash -l
+        echo
+        echo "Dropping to Bash. Type 'exit' to return to the hub."
+        bash -l || true
         ;;
       q|Q)
         break

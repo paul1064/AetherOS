@@ -86,14 +86,30 @@ def run_plain() -> int:
 
 
 def prompt_user(stdscr: "curses.window", label: str) -> str:
+    # The main loop uses nodelay(True) so refresh can poll keys. getstr()
+    # inherits that mode and returns immediately unless blocking input is restored.
+    stdscr.nodelay(False)
+    try:
+        curses.curs_set(1)
+    except curses.error:
+        pass
     curses.echo()
-    height, width = stdscr.getmaxyx()
-    stdscr.addstr(height - 2, 0, " " * (width - 1))
-    stdscr.addstr(height - 2, 0, label[: width - 1])
-    stdscr.refresh()
-    value = stdscr.getstr(height - 1, 0, max(width - 1, 1)).decode("utf-8").strip()
-    curses.noecho()
-    return value
+    try:
+        height, width = stdscr.getmaxyx()
+        stdscr.addstr(height - 2, 0, " " * (width - 1))
+        stdscr.addstr(height - 2, 0, label[: width - 1])
+        stdscr.move(height - 1, 0)
+        stdscr.clrtoeol()
+        stdscr.refresh()
+        raw = stdscr.getstr(height - 1, 0, max(width - 1, 1))
+        return raw.decode("utf-8", "replace").strip()
+    finally:
+        curses.noecho()
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
+        stdscr.nodelay(True)
 
 
 def draw(stdscr: "curses.window", snapshot: dict, footer: str) -> None:
