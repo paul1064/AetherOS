@@ -5,23 +5,143 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
+TTY1_CHECK = '[[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]'
 
 
 def _read(rel: str) -> str:
     return (REPO_ROOT / rel).read_text(encoding="utf-8")
 
 
+def _extract_heredoc(marker: str) -> str:
+    text = _read("iso/build-iso.sh")
+    start = text.index(marker) + len(marker)
+    end = text.index("\nEOF\n", start)
+    return text[start:end] + "\n"
+
+
+def _live_bash_profile() -> str:
+    return _extract_heredoc('cat > "${CHROOT_DIR}/home/${LIVE_USER}/.bash_profile" <<\'EOF\'\n')
+
+
+def _live_session_profile_d() -> str:
+    return _extract_heredoc(
+        'cat > "${CHROOT_DIR}/etc/profile.d/zz-aetheros-live-session.sh" <<\'EOF\'\n'
+    )
+
+
 def test_desktop_profile_ships_chromium_and_graphical_login() -> None:
     build = _read("iso/build-iso.sh")
+    bash_profile = _live_bash_profile()
+    session_profile = _live_session_profile_d()
     assert "chromium" in build
     assert "aether-live-login" in build
     assert "zz-aetheros-live-session.sh" in build
     assert "/etc/profile.d/zz-aetheros-live-session.sh" in build
     assert "exec aether-live-login" in build
     assert "fonts-liberation" in build
-    # Keep the text-hub bash_profile hunk mergeable with the Drop-to-Bash fix.
-    assert 'if [[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]' in build
+    # PR #11 guarded the text-hub TTY1 autostart so Drop to Bash can open a
+    # nested login shell. Keep asserting the tty1 check itself, plus both
+    # re-entry guards that stop profile.d and bash_profile from looping.
+    assert TTY1_CHECK in bash_profile
+    assert TTY1_CHECK in session_profile
+    assert "AETHER_LIVE_HUB_ACTIVE" in bash_profile
+    assert "aether-live-hub" in bash_profile
+    assert "AETHER_LIVE_SESSION_ACTIVE" in session_profile
+    assert "exec aether-live-login" in session_profile
+
+
+def _write_login_stubs(bindir: Path, log_path: Path, tty_name: str) -> None:
+    bindir.mkdir()
+    tty_stub = bindir / "tty"
+    tty_stub.write_text(f"#!/bin/sh\necho {tty_name}\n", encoding="utf-8")
+    tty_stub.chmod(0o755)
+    for name, token in (
+        ("aether-live-login", "LOGIN_START"),
+        ("aether-live-hub", "HUB_START"),
+    ):
+        stub = bindir / name
+        stub.write_text(
+            "#!/bin/sh\n"
+            f'echo {token} >> "{log_path}"\n'
+            "exit 0\n",
+            encoding="utf-8",
+        )
+        stub.chmod(0o755)
+
+
+def _run_tty_login_startup(
+    tmp_path: Path,
+    *,
+    tty_name: str,
+    extra_env: dict[str, str] | None = None,
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    profile_d = tmp_path / "zz-aetheros-live-session.sh"
+    bash_profile = tmp_path / "bash_profile"
+    log_path = tmp_path / "events.log"
+    bindir = tmp_path / "bin"
+    profile_d.write_text(_live_session_profile_d(), encoding="utf-8")
+    bash_profile.write_text(_live_bash_profile(), encoding="utf-8")
+    _write_login_stubs(bindir, log_path, tty_name)
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bindir}:{env.get('PATH', '')}"
+    env["HOME"] = str(tmp_path)
+    env.pop("AETHER_LIVE_HUB_ACTIVE", None)
+    env.pop("AETHER_LIVE_SESSION_ACTIVE", None)
+    if extra_env:
+        env.update(extra_env)
+
+    proc = subprocess.run(
+        [
+            "bash",
+            "--noprofile",
+            "--norc",
+            "-c",
+            f'source "{profile_d}"; source "{bash_profile}"; echo PROFILE_CONTINUED',
+        ],
+        text=True,
+        capture_output=True,
+        env=env,
+        timeout=10,
+    )
+    events = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
+    return proc, events
+
+
+@pytest.mark.skipif(os.name == "nt", reason="live TTY1 login startup requires POSIX bash")
+def test_tty1_login_starts_graphical_session_without_text_hub_loop(tmp_path: Path) -> None:
+    proc, events = _run_tty_login_startup(tmp_path, tty_name="/dev/tty1")
+    assert proc.returncode == 0, proc.stderr
+    assert events.splitlines() == ["LOGIN_START"]
+    # profile.d execs the graphical login, so bash_profile must not also start the hub.
+    assert "PROFILE_CONTINUED" not in proc.stdout
+    assert "HUB_START" not in events
+
+
+@pytest.mark.skipif(os.name == "nt", reason="live TTY1 login startup requires POSIX bash")
+def test_nested_tty1_login_does_not_reenter_graphical_or_text_autostart(tmp_path: Path) -> None:
+    proc, events = _run_tty_login_startup(
+        tmp_path,
+        tty_name="/dev/tty1",
+        extra_env={
+            "AETHER_LIVE_SESSION_ACTIVE": "1",
+            "AETHER_LIVE_HUB_ACTIVE": "1",
+        },
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert events == ""
+    assert "PROFILE_CONTINUED" in proc.stdout
+
+
+@pytest.mark.skipif(os.name == "nt", reason="live TTY1 login startup requires POSIX bash")
+def test_serial_login_does_not_autostart_graphical_or_text_hub(tmp_path: Path) -> None:
+    proc, events = _run_tty_login_startup(tmp_path, tty_name="/dev/ttyS0")
+    assert proc.returncode == 0, proc.stderr
+    assert events == ""
+    assert "PROFILE_CONTINUED" in proc.stdout
 
 
 def test_release_workflow_builds_desktop_profile() -> None:
@@ -31,6 +151,8 @@ def test_release_workflow_builds_desktop_profile() -> None:
     assert "2147483648" in workflow
     assert "bin/aether-web-desk" in workflow
     assert "desktop/**" in workflow
+    assert "tests/test_graphical_iso.py" in workflow
+    assert "tests/test_live_usability.py" in workflow
 
 
 def test_web_desk_launcher_waits_and_keeps_sandbox() -> None:
