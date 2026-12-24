@@ -2,10 +2,12 @@
 
 All notable changes to AetherOS will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+This release uses the five-part version `0.13.0.0.1`, which is not Semantic Versioning (`MAJOR.MINOR.PATCH`).
 
 ## [Unreleased]
+
+## [0.13.0.0.1] - 2026-12-24
 
 ### Added
 - Web desk panel to enter, replace, and remove a Gemini API key, with Google AI Studio address and states for no key, key set, key rejected, and no internet
@@ -28,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API helper scripts run through `sys.executable`, so `/verify` works on Windows
 
 ### Changed
+- Project version is `0.13.0.0.1`; ISO images are named `aetheros-live-0.13.0.0.1-amd64.iso`
 - Default Gemini model is `gemini-3.5-flash-lite`; `GEMINI_MODEL` still overrides it
 - `v*` ISO releases and pull-request ISO CI build the `desktop` profile instead of `minimal`
 - Graphical TTY1 starts `aether-session` and falls back to the text live hub if Sway cannot run
@@ -116,11 +119,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version Numbering
 
-AetherOS uses semantic versioning: `MAJOR.MINOR.PATCH`
+AetherOS currently uses the five-part version `0.13.0.0.1`. That scheme is not Semantic Versioning (`MAJOR.MINOR.PATCH`). Historical releases such as `0.13.0` keep their original numbers.
 
-- **MAJOR**: Breaking changes or architectural shifts
-- **MINOR**: New features, backward-compatible
-- **PATCH**: Bug fixes and minor improvements
+- Earlier public builds used three-part numbers such as `0.13.0`
+- ISO files are named `aetheros-live-<version>-amd64.iso`
+- A later tag for this version would be `v0.13.0.0.1`
 
 ## Release Schedule
 
@@ -133,7 +136,7 @@ AetherOS uses semantic versioning: `MAJOR.MINOR.PATCH`
 Previous versions can be accessed via Git tags:
 ```bash
 git tag -l  # List all version tags
-git checkout v0.13.0  # Checkout specific version
+git checkout v0.13.0  # Checkout a historical three-part version
 ```
 
 ---

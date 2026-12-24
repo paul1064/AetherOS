@@ -118,7 +118,16 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AetherOS Local Control API", version="0.13.0", lifespan=lifespan)
+def _project_version() -> str:
+    version_path = AETHER_ROOT / "VERSION"
+    if version_path.is_file():
+        value = version_path.read_text(encoding="utf-8").strip()
+        if value:
+            return value
+    return "0.13.0.0.1"
+
+
+app = FastAPI(title="AetherOS Local Control API", version=_project_version(), lifespan=lifespan)
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 DESK_ORIGINS = {

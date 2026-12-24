@@ -18,6 +18,7 @@ on:
     paths:
       - "iso/**"
       - "desktop/**"
+      - "VERSION"
       - "bin/aether-session"
       - "bin/aether-web-desk"
       - "bin/aether-live-login"

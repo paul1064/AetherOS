@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aetheros"
-version = "0.13.0"
+version = "0.13.0.0.1"
 description = "Self-organizing AI desktop OS with multi-agent orchestration"
 readme = "README.md"
 license = {text = "MIT"}

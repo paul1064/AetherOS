@@ -23,7 +23,7 @@ Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live image focuse
 | `minimal` | Debian 12 base, Linux kernel, NetworkManager, diagnostics, AetherOS core stack (10 services + SQLite vector store + HTTP dashboard on `127.0.0.1:8011`) | Fast USB boot, servers, recovery, text live hub |
 | `desktop` (release / default) | Everything in `minimal` plus Sway, Waybar, Foot, Fuzzel, `seatd`, and Chromium | Graphical live session that opens the web desk offline |
 
-The v0.13.0 release ISO is the `desktop` profile. CI builds that profile on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO/desktop pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download. The ISO must stay under GitHub's 2 GiB per-asset limit.
+The v0.13.0.0.1 release ISO is the `desktop` profile. CI builds that profile on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO/desktop pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download. The ISO must stay under GitHub's 2 GiB per-asset limit.
 
 Build locally on Ubuntu 24.04 / Debian 12:
 
@@ -39,7 +39,7 @@ sudo bash iso/build-iso.sh --profile desktop --output dist
 Verify the resulting ISO inside QEMU (UEFI Secure Boot with Microsoft UEFI CA, standard UEFI, and Legacy BIOS):
 
 ```bash
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0.0.1-amd64.iso --mode all
 ```
 
 ## Flashing to a USB Stick
@@ -55,7 +55,7 @@ cd dist && sha256sum -c SHA256SUMS
 Replace `/dev/sdX` with your USB drive (check with `lsblk` — **all data on that drive will be erased**):
 
 ```bash
-sudo dd if=aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=aetheros-live-0.13.0.0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
@@ -64,7 +64,7 @@ sync
 - **AetherOS Windows Companion GUI (`windows/AetherOS-Installer.bat`)**: Native zero-dependency PowerShell WPF GUI you can run while Windows is still running to back up folders (Robocopy), safely shrink a Windows partition for dual-boot (with 20 GB headroom guard + Dry-Run mode), pick desktop/keymap/Ollama/Podman presets without memorizing shell commands (`aetheros-preseed.env`), verify ISO SHA-256 checksums, and reboot into UEFI.
 - **Rufus**: select the ISO and write in **DD Image mode** (recommended for hybrid MBR/GPT live ISOs).
 - **BalenaEtcher**: select the ISO, choose the USB stick, and flash directly.
-- **Ventoy**: copy `aetheros-live-0.13.0-amd64.iso` onto your Ventoy USB partition.
+- **Ventoy**: copy `aetheros-live-0.13.0.0.1-amd64.iso` onto your Ventoy USB partition.
 
 ### Installing onto Disk (`aetheros-install`)
 

@@ -27,10 +27,10 @@ AetherOS ships a reproducible, hybrid **UEFI (Secure Boot via Debian signed shim
 sudo bash iso/build-iso.sh --profile desktop --output dist
 
 # Verify UEFI Secure Boot (Microsoft CA), standard UEFI, and Legacy BIOS in QEMU
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0.0.1-amd64.iso --mode all
 
 # Flash to USB (check /dev/sdX with lsblk first — all data on the drive is erased)
-sudo dd if=dist/aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=dist/aetheros-live-0.13.0.0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for checksum verification, Windows flashing tools (Rufus DD mode, BalenaEtcher, Ventoy), optional USB persistence, and opt-in online extras (`aether setup`).
