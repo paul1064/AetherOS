@@ -48,13 +48,17 @@ from aether_palette import launch_resolved, preview_palette_command, resolve_pal
 from aether_swarm import (
     APP_CSP,
     PROMPT_MAX_CHARS,
+    GeminiError,
     artifact_html,
+    clear_gemini_key,
     delete_app,
+    gemini_public_status,
     list_apps,
     read_app_html,
     read_manifest,
     retry_swarm_job,
     run_swarm_job,
+    save_gemini_key,
     serialize_job,
     swarm_status,
     valid_slug,
@@ -117,10 +121,20 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="AetherOS Local Control API", version="0.13.0", lifespan=lifespan)
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+DESK_ORIGINS = {
+    "http://127.0.0.1:8011",
+    "http://localhost:8011",
+    "http://[::1]:8011",
+}
 
 
 class SubmitPromptRequest(BaseModel):
     text: str
+
+
+class GeminiKeyRequest(BaseModel):
+    key: str
+    persist: bool = False
 
 
 class NoteRequest(BaseModel):
@@ -222,8 +236,43 @@ def _app_html_response(html: str) -> HTMLResponse:
             "Content-Security-Policy": APP_CSP,
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
+            "Cross-Origin-Resource-Policy": "same-origin",
         },
     )
+
+
+def _origin_allowed(value: str) -> bool:
+    trimmed = value.strip().rstrip("/")
+    if trimmed in DESK_ORIGINS:
+        return True
+    return any(trimmed.startswith(origin + "/") for origin in DESK_ORIGINS)
+
+
+def require_desk_browser(request: Request) -> None:
+    host = request.client.host if request.client else ""
+    if host not in LOOPBACK_HOSTS:
+        raise HTTPException(status_code=403, detail="Desk endpoint is loopback-only")
+    fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if fetch_site in {"cross-site", "same-site"}:
+        raise HTTPException(status_code=403, detail="Anfrage von einer anderen Website abgelehnt")
+    origin = request.headers.get("origin")
+    if origin and not _origin_allowed(origin):
+        raise HTTPException(status_code=403, detail="Anfrage von einer anderen Website abgelehnt")
+    referer = request.headers.get("referer")
+    if referer and not _origin_allowed(referer):
+        raise HTTPException(status_code=403, detail="Anfrage von einer anderen Website abgelehnt")
+
+
+def require_desk_mutation(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    x_aether_token: str | None = Header(default=None),
+    x_aether_desk: str | None = Header(default=None),
+) -> None:
+    require_api_token(authorization=authorization, x_aether_token=x_aether_token)
+    require_desk_browser(request)
+    if (x_aether_desk or "").strip() != "1":
+        raise HTTPException(status_code=403, detail="Desk-Header fehlt")
 
 
 @app.get("/local/palette/preview")
@@ -276,6 +325,28 @@ def local_swarm() -> dict[str, Any]:
     payload["active_jobs"] = sum(1 for job in jobs if job.get("active"))
     payload["apps"] = list_apps()
     return payload
+
+
+@app.get("/local/gemini")
+def local_gemini_status(request: Request) -> dict[str, Any]:
+    require_desk_browser(request)
+    return gemini_public_status(probe=False)
+
+
+@app.post("/local/gemini/key", dependencies=[Depends(require_desk_mutation)])
+def local_gemini_save(payload: GeminiKeyRequest) -> dict[str, Any]:
+    try:
+        return save_gemini_key(payload.key, persist=payload.persist, verify=True)
+    except GeminiError as exc:
+        status = 400 if exc.code in {"no_key", "persist_denied"} else 403
+        if exc.code == "no_internet":
+            status = 503
+        raise HTTPException(status_code=status, detail=exc.message) from exc
+
+
+@app.delete("/local/gemini/key", dependencies=[Depends(require_desk_mutation)])
+def local_gemini_delete() -> dict[str, Any]:
+    return clear_gemini_key()
 
 
 @app.post("/local/swarm/retry/{job_id}", dependencies=[Depends(require_api_token)])

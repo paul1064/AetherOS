@@ -113,7 +113,28 @@ Out of the box, the Live ISO boots **100% offline** with:
 - Deterministic offline fallback planner in `aether-orchestrator` for safe read-only system intents (`df -h`, `free -h`, `uptime`, `systemctl status`, `ls -la`).
 - Local subagent runner fallback in `meta-agent` — no Podman required.
 - Self-contained web desk at `http://127.0.0.1:8011/`, opened automatically in Chromium on the graphical ISO. The launcher waits for the local API, so a slow desk start still lands on the UI. Reopen the window with `Super+P` or `Super+B`. `Ctrl+Shift+P` opens the command palette inside Chromium.
+- Optional Gemini app building: paste a free Google AI Studio key into the desk panel **Gemini-Schlüssel**. Get a key at [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) (`aistudio.google.com/apikey`). Prompts then go to Google. Without a key, or without internet, the desk stays fully offline and uses the previous fallback.
 - Sway starts with the pixman software renderer in virtual machines or when no usable GPU is present, and retries pixman if the first compositor start fails. Real machines keep hardware acceleration. If graphics fail completely, TTY1 opens the text live hub instead of restarting the session in a loop.
+
+## Wi-Fi, Gemini key, and online extras
+
+The live ISO boots offline. Gemini needs internet, so connect first:
+
+1. Press `Super+Return` to open Foot (or `Ctrl+Alt+F2` for a text console).
+2. Run `nmtui`, choose **Activate a connection**, pick the Wi-Fi network, and enter the password.
+3. Alternatively run `nmcli device wifi list` and `nmcli device wifi connect <SSID> password <password>`.
+
+`nmtui` is a terminal UI. Typing `nmtui` in the web desk palette is not a reliable way to open it, because the palette starts allowlisted programs without a terminal.
+
+After the network is up, enter a Gemini key in the desk:
+
+1. Open [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) on another device if the live browser should stay on the desk, or open that address from the desk link.
+2. Create a free key and paste it into **Gemini-Schlüssel**.
+3. Leave **Dauerhaft speichern** unchecked unless you booted with USB persistence and accept that the key is then stored on the stick.
+4. Save. The desk verifies the key when online and shows **Kein Schlüssel**, **Schlüssel gesetzt**, **Schlüssel abgelehnt**, or **Kein Internet**.
+5. Use `Ctrl+Shift+P` and describe the app. A Gemini build is labeled as built by Gemini. Fallback pages stay labeled as offline placeholders.
+
+The default model is `gemini-3.5-flash-lite`. Override it with `GEMINI_MODEL`. The key is sent only to Google's Gemini API. By default it lives in `/run/aetheros/gemini.key` for the current session and is gone after reboot. Permanent storage uses `/var/lib/aetheros/gemini.key` only after the explicit persist choice. Key files are mode `0600`. The key is never returned by the desk API.
 
 Once connected to Wi-Fi or Ethernet (`nmtui` or `nmcli`), opt into heavier extras on demand:
 
@@ -138,5 +159,6 @@ Before distributing an ISO build, verify:
 | Legacy BIOS disk boot | `dist/qemu-verification-report.json` (`results.bios.status == "PASS"`) |
 | Core services & API | `aether verify --strict` inside booted image (all 10 units `active`) |
 | Graphical web desk | Chromium shows `http://127.0.0.1:8011/`; `Ctrl+Shift+P` opens the palette; `Super+P` reopens the desk |
+| Gemini key panel | Desk shows **Gemini-Schlüssel**, AI Studio address, and state **Kein Schlüssel** until a key is saved |
 | End-to-end agent pipeline | `aether-shell "show disk usage"` → plan `df -h` → `--approve` → `Executed: 1` → audit recorded |
 | Physical hardware test | Flash USB, boot under UEFI Secure Boot, verify network/keyboard/video on target PC |

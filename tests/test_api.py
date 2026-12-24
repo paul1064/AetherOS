@@ -64,7 +64,7 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
     unauth = client.post("/shell/submit", json={"text": "show disk usage"})
     assert unauth.status_code == 401
 
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Aether-Desk": "1"}
     submit = client.post("/shell/submit", json={"text": "show disk usage"}, headers=headers)
     assert submit.status_code == 200
     assert submit.json()["status"] == "queued"

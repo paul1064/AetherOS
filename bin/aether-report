@@ -43,7 +43,16 @@ from aether_core import (  # noqa: E402
     vector_backend_name,
 )
 
-SECRET_KEY_MARKERS = ("token", "secret", "password", "api_key", "apikey", "authorization")
+SECRET_KEY_MARKERS = (
+    "token",
+    "secret",
+    "password",
+    "api_key",
+    "apikey",
+    "authorization",
+    "gemini_key",
+    "gemini.key",
+)
 
 
 def collect_journal(unit_name: str, lines: int = 20) -> str:

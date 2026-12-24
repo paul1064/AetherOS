@@ -67,6 +67,21 @@
       margin: 8px 4px 2px; color: var(--muted); min-height: 1.2em;
     }
     .ok { color: var(--good); }
+    .warn { color: #f0c674; }
+    .bad { color: #f0a0a0; }
+    #gemini-panel {
+      margin-top: 16px; max-width: 640px; padding: 12px;
+      background: var(--panel); border: 1px solid var(--line);
+    }
+    #gemini-panel h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    #gemini-panel p { margin: 6px 0; color: var(--muted); line-height: 1.45; }
+    #gemini-key {
+      width: 100%; height: 40px; margin: 6px 0; padding: 0 10px;
+      background: #151c23; color: var(--ink); border: 1px solid var(--line); font: inherit;
+    }
+    #gemini-state { font-weight: 600; }
+    .persist-row { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+    .persist-row label { color: var(--muted); }
     #match-list, #job-list, #shelf-list { display: grid; gap: 6px; }
     .match, .job, .shelf-item { border-top: 1px solid var(--line); padding: 8px 0; }
     .match.active { outline: 1px solid var(--accent); }
@@ -111,6 +126,27 @@
     </p>
     <p class="hint" id="host-status">Verbinde…</p>
     <p class="hint" id="swarm-status">Swarm wird geladen…</p>
+    <section id="gemini-panel" aria-label="Gemini-Schlüssel">
+      <h2>Gemini-Schlüssel</h2>
+      <p>Kostenlosen Schlüssel in Google AI Studio erzeugen:
+        <a id="gemini-studio-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">https://aistudio.google.com/apikey</a>
+        · Adresse: aistudio.google.com/apikey
+      </p>
+      <p id="gemini-privacy">Wenn ein Schlüssel gesetzt ist, gehen deine Prompts an Google.</p>
+      <p id="gemini-wifi">Für Gemini brauchst du Internet. Super+Eingabe öffnet ein Terminal, dann <strong>nmtui</strong> starten und das WLAN wählen.</p>
+      <p>Status: <span id="gemini-state">Kein Schlüssel</span></p>
+      <p id="gemini-message">Ohne Schlüssel bleibt der Offline-Fallback aktiv. Der Desk startet auch ohne Internet.</p>
+      <input id="gemini-key" type="password" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Gemini-Schlüssel einfügen" />
+      <div class="persist-row">
+        <input id="gemini-persist" type="checkbox" />
+        <label for="gemini-persist">Dauerhaft speichern (nur mit USB-Persistenz). Standard: nur diese Sitzung, nach Neustart weg.</label>
+      </div>
+      <p id="gemini-persist-warning" class="warn">Warnung: Dauerhaft speichern legt den Schlüssel auf dem USB-Stick ab. Jeder mit Zugriff auf den Stick kann ihn lesen.</p>
+      <div class="row-actions">
+        <button type="button" id="gemini-save">Schlüssel speichern</button>
+        <button type="button" id="gemini-clear">Schlüssel entfernen</button>
+      </div>
+    </section>
     <section id="app-window">
       <header id="app-drag">
         <span id="app-title">Artefakt</span>
@@ -208,7 +244,8 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Bearer " + state.token
+          "Authorization": "Bearer " + state.token,
+          "X-Aether-Desk": "1"
         },
         body: JSON.stringify(body || {})
       }, 50000);
@@ -219,7 +256,7 @@
     async function deleteJson(url) {
       const res = await fetchWithTimeout(url, {
         method: "DELETE",
-        headers: { "Authorization": "Bearer " + state.token }
+        headers: { "Authorization": "Bearer " + state.token, "X-Aether-Desk": "1" }
       }, 4000);
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
@@ -372,6 +409,36 @@
       if (state.pollTimer) return;
       state.pollTimer = setInterval(() => { refreshDesk(); }, POLL_MS);
     }
+    function geminiStateLabel(stateName) {
+      if (stateName === "key_set") return "Schlüssel gesetzt";
+      if (stateName === "key_rejected") return "Schlüssel abgelehnt";
+      if (stateName === "no_internet") return "Kein Internet";
+      return "Kein Schlüssel";
+    }
+    function renderGemini(info) {
+      const stateName = (info && info.state) || "no_key";
+      const stateEl = document.getElementById("gemini-state");
+      const messageEl = document.getElementById("gemini-message");
+      stateEl.textContent = geminiStateLabel(stateName);
+      stateEl.className = stateName === "key_set" ? "ok" : (stateName === "no_key" ? "" : "bad");
+      messageEl.textContent = (info && info.message) || "";
+      if (info && info.privacy) {
+        document.getElementById("gemini-privacy").textContent = info.privacy;
+      }
+      if (info && info.wifi_hint) {
+        document.getElementById("gemini-wifi").textContent = info.wifi_hint;
+      }
+      const persist = document.getElementById("gemini-persist");
+      persist.disabled = !(info && info.persistent_allowed);
+      if (persist.disabled) persist.checked = false;
+    }
+    async function refreshGemini() {
+      try {
+        renderGemini(await getJson("/local/gemini"));
+      } catch (err) {
+        document.getElementById("gemini-message").textContent = String(err.message || err);
+      }
+    }
     async function refreshDesk() {
       if (document.hidden || state.pollInFlight) return;
       state.pollInFlight = true;
@@ -380,6 +447,7 @@
         document.getElementById("swarm-status").textContent = swarm.message || "Swarm bereit";
         renderJobs(swarm.jobs || []);
         renderShelf(swarm.apps || []);
+        if (swarm.gemini_status) renderGemini(swarm.gemini_status);
         if (activeJobs(swarm.jobs) > 0) startPoll();
         else stopPoll();
       } catch (err) {
@@ -394,6 +462,7 @@
       state.token = session.token || "";
       document.getElementById("host-status").textContent =
         "Modus " + session.mode + " · Palette bereit";
+      await refreshGemini();
       await refreshDesk();
     }
     function tick() {
@@ -413,6 +482,14 @@
         closePalette();
         await refreshDesk();
         if (result.action === "swarm") startPoll();
+        if (result.status === "failed") {
+          document.getElementById("swarm-status").textContent = result.message || "Gemini fehlgeschlagen";
+          document.getElementById("swarm-status").className = "hint bad";
+        } else if (result.builder === "gemini") {
+          document.getElementById("swarm-status").className = "hint ok";
+        } else if (result.action === "swarm") {
+          document.getElementById("swarm-status").className = "hint warn";
+        }
         if (result.open && result.app_url) {
           drawer.classList.add("open");
           openApp(result.app_url, payloadText);
@@ -423,6 +500,31 @@
         state.submitting = false;
       }
     }
+    document.getElementById("gemini-save").addEventListener("click", async () => {
+      const field = document.getElementById("gemini-key");
+      const persist = document.getElementById("gemini-persist").checked;
+      try {
+        const saved = await postJson("/local/gemini/key", { key: field.value, persist: persist });
+        field.value = "";
+        renderGemini(saved);
+        await refreshDesk();
+      } catch (err) {
+        document.getElementById("gemini-message").textContent = String(err.message || err);
+        document.getElementById("gemini-state").textContent = "Schlüssel abgelehnt";
+        document.getElementById("gemini-state").className = "bad";
+        await refreshGemini();
+      }
+    });
+    document.getElementById("gemini-clear").addEventListener("click", async () => {
+      try {
+        const cleared = await deleteJson("/local/gemini/key");
+        document.getElementById("gemini-key").value = "";
+        renderGemini(cleared);
+        await refreshDesk();
+      } catch (err) {
+        document.getElementById("gemini-message").textContent = String(err.message || err);
+      }
+    });
     document.getElementById("search-btn").addEventListener("click", openPalette);
     document.getElementById("start-btn").addEventListener("click", () => {
       startMenu.classList.toggle("open");

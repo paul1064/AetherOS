@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Web desk panel to enter, replace, and remove a Gemini API key, with Google AI Studio address and states for no key, key set, key rejected, and no internet
+- Live-mode Gemini HTML builds when a key and internet are present; without a key the previous offline fallback remains
 - Graphical live ISO ships Chromium and opens the web desk at `http://127.0.0.1:8011/`
 - `aether-web-desk` waits for the local API, keeps the Chromium sandbox, and reopens with `Super+P`
 - Aether Desk as the primary local UX (`aether desk`, web UI at `/`, desktop autostart)
@@ -26,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API helper scripts run through `sys.executable`, so `/verify` works on Windows
 
 ### Changed
+- Default Gemini model is `gemini-3.5-flash-lite`; `GEMINI_MODEL` still overrides it
 - `v*` ISO releases and pull-request ISO CI build the `desktop` profile instead of `minimal`
 - Graphical TTY1 starts `aether-session` and falls back to the text live hub if Sway cannot run
 - Sway uses pixman in VMs or after a failed GLES start, and keeps hardware rendering on real GPUs
