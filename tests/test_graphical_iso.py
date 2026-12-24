@@ -21,7 +21,7 @@ def test_desktop_profile_ships_chromium_and_graphical_login() -> None:
     assert "exec aether-live-login" in build
     assert "fonts-liberation" in build
     # Keep the text-hub bash_profile hunk mergeable with the Drop-to-Bash fix.
-    assert 'if [[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]' in build
+    assert '[[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]]' in build
 
 
 def test_release_workflow_builds_desktop_profile() -> None:

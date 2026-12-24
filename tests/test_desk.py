@@ -10,6 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "lib"))
 
 APP_CSP = (
+    "sandbox allow-scripts allow-downloads; "
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     "img-src data: blob:; media-src data: blob:; connect-src 'none'; "
     "form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
@@ -90,10 +91,12 @@ def test_desk_html_is_present(monkeypatch, tmp_path: Path) -> None:
     assert "closePalette" in html
     assert "allow-scripts allow-downloads" in html
     assert "allow-same-origin" not in html
-    assert "maxlength=\"2000\"" in html
+    assert 'maxlength="2000"' in html
     assert "document.hidden" in html
     assert "innerHTML" not in html
-    assert "https://" not in html
+    assert "https://aistudio.google.com/apikey" in html
+    assert "aistudio.google.com/apikey" in html
+    assert "Gemini-Schlüssel" in html
     assert "cdn" not in html.lower()
 
 
@@ -120,7 +123,7 @@ def test_local_match_vs_swarm_routing(monkeypatch, tmp_path: Path) -> None:
 def test_end_to_end_swarm_app_and_csp(monkeypatch, tmp_path: Path) -> None:
     client, token, core = _make_client(monkeypatch, tmp_path)
     core.write_agent_state("ollama", "optional", "standby")
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Aether-Desk": "1"}
     prompt = "4x16 Step-Sequencer 909 + 303"
     created = client.post("/local/palette", json={"text": prompt}, headers=headers)
     assert created.status_code == 200
@@ -142,7 +145,7 @@ def test_end_to_end_swarm_app_and_csp(monkeypatch, tmp_path: Path) -> None:
 
 def test_security_slug_xss_length_and_duplicates(monkeypatch, tmp_path: Path) -> None:
     client, token, _core = _make_client(monkeypatch, tmp_path)
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Aether-Desk": "1"}
 
     traversal = client.get("/desk/apps/../../etc/passwd/index.html")
     assert traversal.status_code in {400, 404}
@@ -187,7 +190,7 @@ def test_security_slug_xss_length_and_duplicates(monkeypatch, tmp_path: Path) ->
 def test_offline_standby_does_not_hang(monkeypatch, tmp_path: Path) -> None:
     client, token, core = _make_client(monkeypatch, tmp_path)
     core.write_agent_state("ollama", "optional", "standby")
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Aether-Desk": "1"}
     preview = client.get("/local/palette/preview", params={"text": "kleines tool"})
     assert preview.status_code == 200
     created = client.post(

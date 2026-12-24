@@ -52,6 +52,9 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
     manifest = client.get("/release/manifest")
     assert manifest.status_code == 200
     assert manifest.json()["name"] == "AetherOS"
+    openapi = client.get("/openapi.json")
+    assert openapi.status_code == 200
+    assert openapi.json()["info"]["version"] == "0.13.0.0.1"
 
     verify = client.get("/verify")
     assert verify.status_code == 200
@@ -64,7 +67,7 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
     unauth = client.post("/shell/submit", json={"text": "show disk usage"})
     assert unauth.status_code == 401
 
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Aether-Desk": "1"}
     submit = client.post("/shell/submit", json={"text": "show disk usage"}, headers=headers)
     assert submit.status_code == 200
     assert submit.json()["status"] == "queued"

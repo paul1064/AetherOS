@@ -20,16 +20,17 @@ AetherOS ships a reproducible, hybrid **UEFI (Secure Boot via Debian signed shim
 - **Offline-capable live mode:** read-only OS payload in `/opt/aetheros` separated from writable state in `/var/lib/aetheros`, `/run/aetheros`, and `/var/log/aetheros`, with a built-in SQLite vector store and deterministic offline fallback planner.
 - **Live credentials:** `aether` / `aether` (passwordless `sudo`). The graphical ISO autologins TTY1 into the Wayland session and opens the web desk in Chromium; if graphics fail, TTY1 falls back to `aether-live-hub`.
 - **Aether Desk:** Chromium app window at `http://127.0.0.1:8011/` with command palette `Ctrl+Shift+P`. Reopen with `Super+P`. Terminal desk: `bin/aether desk`.
+- **Optional Gemini builds:** paste a free key from `https://aistudio.google.com/apikey` into the desk. Without a key the live desk stays offline. Connect Wi-Fi first with `nmtui` in a terminal (`Super+Return`).
 
 ```bash
 # Build the hybrid Live USB ISO (Debian 12 amd64)
 sudo bash iso/build-iso.sh --profile desktop --output dist
 
 # Verify UEFI Secure Boot (Microsoft CA), standard UEFI, and Legacy BIOS in QEMU
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0.0.1-amd64.iso --mode all
 
 # Flash to USB (check /dev/sdX with lsblk first — all data on the drive is erased)
-sudo dd if=dist/aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=dist/aetheros-live-0.13.0.0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for checksum verification, Windows flashing tools (Rufus DD mode, BalenaEtcher, Ventoy), optional USB persistence, and opt-in online extras (`aether setup`).
@@ -44,7 +45,7 @@ You can also build and QEMU-verify `minimal` or `desktop` ISOs via **Actions →
 - **♻️ Self-Healing**: Service health monitoring and bounded recovery (observe-only in live mode)
 - **📊 Resource Intelligence**: Periodic CPU, memory, and load sampling with pressure events
 - **🧰 Atlas-Inspired Live Tools**: `aether tweaks` (reversible profiles & privacy/persistence audit), `aether report --redact`, `aether verify --strict`, and `aether-live-hub`
-- **🎯 Optional Local LLM & Containers**: Opt-in Ollama and rootless Podman support (`aether setup`)
+- **🎯 Optional Local LLM, Gemini & Containers**: Opt-in Ollama, a user-supplied Gemini API key in the web desk, and rootless Podman (`aether setup`)
 - **🖥️ Wayland Desktop**: Sway session with Chromium web desk, software-renderer fallback, and Hyprland config for host installs
 
 ## 🏗️ Architecture Overview

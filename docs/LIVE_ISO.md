@@ -23,7 +23,7 @@ Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live image focuse
 | `minimal` | Debian 12 base, Linux kernel, NetworkManager, diagnostics, AetherOS core stack (10 services + SQLite vector store + HTTP dashboard on `127.0.0.1:8011`) | Fast USB boot, servers, recovery, text live hub |
 | `desktop` (release / default) | Everything in `minimal` plus Sway, Waybar, Foot, Fuzzel, `seatd`, and Chromium | Graphical live session that opens the web desk offline |
 
-The v0.13.0 release ISO is the `desktop` profile. CI builds that profile on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO/desktop pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download. The ISO must stay under GitHub's 2 GiB per-asset limit.
+The v0.13.0.0.1 release ISO is the `desktop` profile. CI builds that profile on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO/desktop pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download. The ISO must stay under GitHub's 2 GiB per-asset limit.
 
 Build locally on Ubuntu 24.04 / Debian 12:
 
@@ -39,7 +39,7 @@ sudo bash iso/build-iso.sh --profile desktop --output dist
 Verify the resulting ISO inside QEMU (UEFI Secure Boot with Microsoft UEFI CA, standard UEFI, and Legacy BIOS):
 
 ```bash
-bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
+bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0.0.1-amd64.iso --mode all
 ```
 
 ## Flashing to a USB Stick
@@ -55,7 +55,7 @@ cd dist && sha256sum -c SHA256SUMS
 Replace `/dev/sdX` with your USB drive (check with `lsblk` — **all data on that drive will be erased**):
 
 ```bash
-sudo dd if=aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=aetheros-live-0.13.0.0.1-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
@@ -64,7 +64,7 @@ sync
 - **AetherOS Windows Companion GUI (`windows/AetherOS-Installer.bat`)**: Native zero-dependency PowerShell WPF GUI you can run while Windows is still running to back up folders (Robocopy), safely shrink a Windows partition for dual-boot (with 20 GB headroom guard + Dry-Run mode), pick desktop/keymap/Ollama/Podman presets without memorizing shell commands (`aetheros-preseed.env`), verify ISO SHA-256 checksums, and reboot into UEFI.
 - **Rufus**: select the ISO and write in **DD Image mode** (recommended for hybrid MBR/GPT live ISOs).
 - **BalenaEtcher**: select the ISO, choose the USB stick, and flash directly.
-- **Ventoy**: copy `aetheros-live-0.13.0-amd64.iso` onto your Ventoy USB partition.
+- **Ventoy**: copy `aetheros-live-0.13.0.0.1-amd64.iso` onto your Ventoy USB partition.
 
 ### Installing onto Disk (`aetheros-install`)
 
@@ -113,7 +113,28 @@ Out of the box, the Live ISO boots **100% offline** with:
 - Deterministic offline fallback planner in `aether-orchestrator` for safe read-only system intents (`df -h`, `free -h`, `uptime`, `systemctl status`, `ls -la`).
 - Local subagent runner fallback in `meta-agent` — no Podman required.
 - Self-contained web desk at `http://127.0.0.1:8011/`, opened automatically in Chromium on the graphical ISO. The launcher waits for the local API, so a slow desk start still lands on the UI. Reopen the window with `Super+P` or `Super+B`. `Ctrl+Shift+P` opens the command palette inside Chromium.
+- Optional Gemini app building: paste a free Google AI Studio key into the desk panel **Gemini-Schlüssel**. Get a key at [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) (`aistudio.google.com/apikey`). Prompts then go to Google. Without a key, or without internet, the desk stays fully offline and uses the previous fallback.
 - Sway starts with the pixman software renderer in virtual machines or when no usable GPU is present, and retries pixman if the first compositor start fails. Real machines keep hardware acceleration. If graphics fail completely, TTY1 opens the text live hub instead of restarting the session in a loop.
+
+## Wi-Fi, Gemini key, and online extras
+
+The live ISO boots offline. Gemini needs internet, so connect first:
+
+1. Press `Super+Return` to open Foot (or `Ctrl+Alt+F2` for a text console).
+2. Run `nmtui`, choose **Activate a connection**, pick the Wi-Fi network, and enter the password.
+3. Alternatively run `nmcli device wifi list` and `nmcli device wifi connect <SSID> password <password>`.
+
+`nmtui` is a terminal UI. Typing `nmtui` in the web desk palette is not a reliable way to open it, because the palette starts allowlisted programs without a terminal.
+
+After the network is up, enter a Gemini key in the desk:
+
+1. Open [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) on another device if the live browser should stay on the desk, or open that address from the desk link.
+2. Create a free key and paste it into **Gemini-Schlüssel**.
+3. Leave **Dauerhaft speichern** unchecked unless you booted with USB persistence and accept that the key is then stored on the stick.
+4. Save. The desk verifies the key when online and shows **Kein Schlüssel**, **Schlüssel gesetzt**, **Schlüssel abgelehnt**, or **Kein Internet**.
+5. Use `Ctrl+Shift+P` and describe the app. A Gemini build is labeled as built by Gemini. Fallback pages stay labeled as offline placeholders.
+
+The default model is `gemini-3.5-flash-lite`. Override it with `GEMINI_MODEL`. The key is sent only to Google's Gemini API. By default it lives in `/run/aetheros/gemini.key` for the current session and is gone after reboot. Permanent storage uses `/var/lib/aetheros/gemini.key` only after the explicit persist choice. Key files are mode `0600`. The key is never returned by the desk API.
 
 Once connected to Wi-Fi or Ethernet (`nmtui` or `nmcli`), opt into heavier extras on demand:
 
@@ -138,5 +159,6 @@ Before distributing an ISO build, verify:
 | Legacy BIOS disk boot | `dist/qemu-verification-report.json` (`results.bios.status == "PASS"`) |
 | Core services & API | `aether verify --strict` inside booted image (all 10 units `active`) |
 | Graphical web desk | Chromium shows `http://127.0.0.1:8011/`; `Ctrl+Shift+P` opens the palette; `Super+P` reopens the desk |
+| Gemini key panel | Desk shows **Gemini-Schlüssel**, AI Studio address, and state **Kein Schlüssel** until a key is saved |
 | End-to-end agent pipeline | `aether-shell "show disk usage"` → plan `df -h` → `--approve` → `Executed: 1` → audit recorded |
 | Physical hardware test | Flash USB, boot under UEFI Secure Boot, verify network/keyboard/video on target PC |

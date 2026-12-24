@@ -56,6 +56,7 @@ def test_live_mode_without_ollama_row_uses_offline_fallback(monkeypatch, tmp_pat
 def test_host_gemini_html_is_used_when_key_and_model_succeed(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
     core, swarm = _reload_swarm(monkeypatch, tmp_path, mode="host")
+    monkeypatch.setattr(swarm, "internet_available", lambda force=False: True)
     monkeypatch.setattr(
         swarm,
         "gemini_generate_html",
@@ -66,12 +67,34 @@ def test_host_gemini_html_is_used_when_key_and_model_succeed(monkeypatch, tmp_pa
     html = swarm.artifact_html(int(result["job_id"]))
     assert html is not None
     assert "Gemini App" in html
-    assert result["gemini"] == "ready"
+    assert result["builder"] == "gemini"
+    assert "Gemini hat die App gebaut" in result["message"]
     assert core.fetch_meta_job(int(result["job_id"])) is not None
 
 
-def test_live_mode_ignores_gemini_key(monkeypatch, tmp_path: Path) -> None:
+def test_live_mode_uses_gemini_when_key_is_present(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    _core, swarm = _reload_swarm(monkeypatch, tmp_path)
+    monkeypatch.setattr(swarm, "internet_available", lambda force=False: True)
+    called = {"value": False}
+
+    def _fake(_prompt: str) -> str:
+        called["value"] = True
+        return "<!doctype html><html><body><h1>Live Gemini</h1></body></html>"
+
+    swarm.gemini_generate_html = _fake  # type: ignore[method-assign]
+    result = swarm.run_swarm_job("kleines live tool")
+    html = swarm.artifact_html(int(result["job_id"]))
+    assert called["value"] is True
+    assert html is not None
+    assert "Live Gemini" in html
+    assert result["builder"] == "gemini"
+    assert "Aether Tool" not in html
+
+
+def test_live_mode_without_key_keeps_offline_fallback(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     _core, swarm = _reload_swarm(monkeypatch, tmp_path)
     called = {"value": False}
 
@@ -85,3 +108,5 @@ def test_live_mode_ignores_gemini_key(monkeypatch, tmp_path: Path) -> None:
     assert called["value"] is False
     assert html is not None
     assert "Aether Tool" in html
+    assert result["builder"] == "fallback"
+    assert "Platzhalterseite" in result["message"]
