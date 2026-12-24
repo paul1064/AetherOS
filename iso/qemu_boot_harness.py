@@ -71,7 +71,7 @@ def build_qemu_cmd(iso_path: str, mode: str, ovmf_vars_copy: str | None) -> list
         "-smp",
         "2",
         "-m",
-        "2048",
+        "3072",
         "-nographic",
         "-no-reboot",
         "-monitor",
@@ -335,6 +335,40 @@ def verify_mode(iso_path: str, mode: str, log_dir: Path, boot_timeout: int) -> d
         result["checks"]["pipeline_audit"] = {"ok": audit_ok, "rc": rc, "output": audit_out[-500:]}
         if not audit_ok:
             raise RuntimeError(f"Expected audit entry for df -h, got: {audit_out[-300:]}")
+
+        rc, profile_out = session.run_cmd(
+            "python3 -c \"import json; print(json.load(open('/etc/aetheros/build-manifest.json'))['profile'])\"",
+            timeout=30.0,
+        )
+        profile_name = profile_out.strip().splitlines()[-1].strip() if profile_out.strip() else ""
+        result["checks"]["iso_profile"] = {"ok": rc == 0 and bool(profile_name), "rc": rc, "output": profile_out[-200:]}
+        if rc != 0 or not profile_name:
+            raise RuntimeError(f"Could not read live ISO profile: {profile_out[-300:]}")
+
+        if profile_name == "desktop":
+            desktop_checks = [
+                (
+                    "desktop_sway",
+                    "command -v sway && command -v aether-session && command -v aether-web-desk",
+                    lambda check_rc, out: check_rc == 0,
+                ),
+                (
+                    "desktop_chromium",
+                    "command -v chromium && chromium --version",
+                    lambda check_rc, out: check_rc == 0 and "Chromium" in out,
+                ),
+                (
+                    "desktop_login_program",
+                    "grep -F aether-live-login /etc/profile.d/zz-aetheros-live-session.sh",
+                    lambda check_rc, out: check_rc == 0 and "aether-live-login" in out,
+                ),
+            ]
+            for name, cmd_str, predicate in desktop_checks:
+                check_rc, out = session.run_cmd(cmd_str, timeout=60.0)
+                ok = predicate(check_rc, out)
+                result["checks"][name] = {"ok": ok, "rc": check_rc, "output": out[-500:]}
+                if not ok:
+                    raise RuntimeError(f"Check '{name}' failed (rc={check_rc}): {out[-300:]}")
 
         session.send_line("sudo poweroff")
         try:

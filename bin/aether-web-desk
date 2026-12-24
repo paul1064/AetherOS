@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# MIT License
+# Launch the offline Aether web desk in Chromium once the local API is ready.
+
+set -euo pipefail
+
+DESK_URL="${AETHER_DESK_URL:-http://127.0.0.1:8011/}"
+HEALTH_URL="${AETHER_DESK_HEALTH_URL:-http://127.0.0.1:8011/healthz}"
+WAIT_SECS="${AETHER_DESK_WAIT_SECS:-90}"
+DATA_DIR="${AETHER_CHROMIUM_DATA_DIR:-${HOME}/.local/share/aether-web-desk}"
+
+if [[ "${EUID}" -eq 0 ]]; then
+  echo "[ERROR] Run the web desk as the live user so Chromium can keep its sandbox." >&2
+  exit 1
+fi
+
+find_chromium() {
+  local candidate
+  for candidate in chromium chromium-browser google-chrome; do
+    if command -v "${candidate}" >/dev/null 2>&1; then
+      command -v "${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+wait_for_desk() {
+  local i
+  for i in $(seq 1 "${WAIT_SECS}"); do
+    if curl -sf --max-time 2 "${HEALTH_URL}" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "[WARN] Desk API did not become ready within ${WAIT_SECS}s; opening ${DESK_URL} anyway." >&2
+  return 0
+}
+
+focus_existing() {
+  if command -v swaymsg >/dev/null 2>&1 && [[ -n "${SWAYSOCK:-}" ]]; then
+    swaymsg '[app_id="chromium"] focus' >/dev/null 2>&1 || \
+      swaymsg '[app_id="Chromium"] focus' >/dev/null 2>&1 || true
+  fi
+}
+
+software_gl_args() {
+  # Keep GPU acceleration on real hardware. Disable Chromium's GPU process only
+  # when the compositor is already in software rendering or no DRM node exists.
+  if [[ "${WLR_RENDERER:-}" == "pixman" ]] || [[ ! -e /dev/dri/card0 ]]; then
+    printf '%s\n' --disable-gpu
+  fi
+}
+
+CHROMIUM_BIN="$(find_chromium || true)"
+if [[ -z "${CHROMIUM_BIN}" ]]; then
+  echo "[ERROR] Chromium is not installed. The graphical ISO ships Chromium for the web desk." >&2
+  exit 1
+fi
+
+mkdir -p "${DATA_DIR}"
+wait_for_desk
+focus_existing
+
+CHROMIUM_ARGS=(
+  --user-data-dir="${DATA_DIR}"
+  --no-first-run
+  --no-default-browser-check
+  --disable-session-crashed-bubble
+  --disable-infobars
+  --noerrdialogs
+  --disable-features=Translate,MediaRouter
+  --ozone-platform=wayland
+  --app="${DESK_URL}"
+)
+
+mapfile -t GPU_ARGS < <(software_gl_args)
+if [[ "${#GPU_ARGS[@]}" -gt 0 && -n "${GPU_ARGS[0]:-}" ]]; then
+  CHROMIUM_ARGS+=("${GPU_ARGS[@]}")
+fi
+
+if [[ "${AETHER_WEB_DESK_DRY_RUN:-0}" == "1" ]]; then
+  printf '%s' "${CHROMIUM_BIN}"
+  printf ' %q' "${CHROMIUM_ARGS[@]}"
+  printf '\n'
+  exit 0
+fi
+
+exec "${CHROMIUM_BIN}" "${CHROMIUM_ARGS[@]}"

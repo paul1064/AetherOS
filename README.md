@@ -18,12 +18,12 @@ AetherOS ships a reproducible, hybrid **UEFI (Secure Boot via Debian signed shim
 
 - **Secure Boot ready:** uses Debian's Microsoft-UEFI-CA-signed chain (`shimx64.efi.signed` → `gcdx64.efi.signed` → signed `linux-image-amd64`), so laptops with locked BIOS settings can boot directly without disabling Secure Boot.
 - **Offline-capable live mode:** read-only OS payload in `/opt/aetheros` separated from writable state in `/var/lib/aetheros`, `/run/aetheros`, and `/var/log/aetheros`, with a built-in SQLite vector store and deterministic offline fallback planner.
-- **Live credentials:** `aether` / `aether` (passwordless `sudo`). TTY1 autologins into `aether-live-hub`.
-- **Aether Desk:** `http://127.0.0.1:8011/` or `bin/aether desk` (self-contained HTML, no external CDN dependencies).
+- **Live credentials:** `aether` / `aether` (passwordless `sudo`). The graphical ISO autologins TTY1 into the Wayland session and opens the web desk in Chromium; if graphics fail, TTY1 falls back to `aether-live-hub`.
+- **Aether Desk:** Chromium app window at `http://127.0.0.1:8011/` with command palette `Ctrl+Shift+P`. Reopen with `Super+P`. Terminal desk: `bin/aether desk`.
 
 ```bash
 # Build the hybrid Live USB ISO (Debian 12 amd64)
-sudo bash iso/build-iso.sh --profile minimal --output dist
+sudo bash iso/build-iso.sh --profile desktop --output dist
 
 # Verify UEFI Secure Boot (Microsoft CA), standard UEFI, and Legacy BIOS in QEMU
 bash iso/verify-iso-qemu.sh dist/aetheros-live-0.13.0-amd64.iso --mode all
@@ -34,7 +34,7 @@ sudo dd if=dist/aetheros-live-0.13.0-amd64.iso of=/dev/sdX bs=4M status=progress
 
 See [`docs/LIVE_ISO.md`](docs/LIVE_ISO.md) for checksum verification, Windows flashing tools (Rufus DD mode, BalenaEtcher, Ventoy), optional USB persistence, and opt-in online extras (`aether setup`).
 
-You can also build and QEMU-verify `minimal` or `desktop` ISOs via **Actions → `Build Bootable Live ISO`** (`.github/workflows/iso.yml`). The workflow runs on `workflow_dispatch`, pull requests that touch `iso/**` or the workflow file, and on `v*` tags, where it attaches the ISO, `SHA256SUMS`, manifest, and QEMU report to the GitHub Release.
+You can also build and QEMU-verify `minimal` or `desktop` ISOs via **Actions → `Build Bootable Live ISO`** (`.github/workflows/iso.yml`). Pull requests that touch the ISO, desktop session, or related launchers, and `v*` tags, build the graphical `desktop` profile. Tag builds attach `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the manifest, and the QEMU report to the GitHub Release.
 
 ## 🌟 Key Features
 
@@ -45,7 +45,7 @@ You can also build and QEMU-verify `minimal` or `desktop` ISOs via **Actions →
 - **📊 Resource Intelligence**: Periodic CPU, memory, and load sampling with pressure events
 - **🧰 Atlas-Inspired Live Tools**: `aether tweaks` (reversible profiles & privacy/persistence audit), `aether report --redact`, `aether verify --strict`, and `aether-live-hub`
 - **🎯 Optional Local LLM & Containers**: Opt-in Ollama and rootless Podman support (`aether setup`)
-- **🖥️ Wayland Desktop**: Hyprland session config with automatic `sway` fallback
+- **🖥️ Wayland Desktop**: Sway session with Chromium web desk, software-renderer fallback, and Hyprland config for host installs
 
 ## 🏗️ Architecture Overview
 
@@ -166,6 +166,7 @@ sudo bash install/install-desktop-session.sh
 # Or on the minimal Live USB ISO (online):
 sudo aether setup --install-desktop
 aether-session
+aether-web-desk
 ```
 
 Configuration lives in `desktop/hypr/` and `desktop/waybar/`.

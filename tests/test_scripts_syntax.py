@@ -119,6 +119,9 @@ def test_desktop_sway_and_waybar_configs_exist() -> None:
     sway_text = sway_cfg.read_text(encoding="utf-8")
     assert "aether-desk" in sway_text
     assert "bindsym $mod+p" in sway_text
+    assert "aether-web-desk" in sway_text
+    assert "exec aether-web-desk" in sway_text
+    assert "xwayland disable" in sway_text
     parsed = json.loads(waybar_sway.read_text(encoding="utf-8"))
     assert "sway/workspaces" in parsed["modules-left"]
     assert desk_html.exists()

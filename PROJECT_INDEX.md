@@ -10,6 +10,9 @@
 - `bin/aether-status`: local state summary
 - `bin/aether-operator`: TUI operator console
 - `bin/aether-desk`: Aether Desk
+- `bin/aether-web-desk`: Chromium launcher for the offline web desk
+- `bin/aether-live-login`: graphical TTY1 login with text-hub fallback
+- `bin/aether-session`: Wayland session with pixman fallback
 
 ## Runtime services
 

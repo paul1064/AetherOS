@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# MIT License
+# TTY1 entry for the graphical live ISO: start the Wayland session, then fall
+# back to the text hub if graphics fail or the user leaves the session.
+
+set -euo pipefail
+
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${SCRIPT_PATH}")" && pwd)"
+PROJECT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+
+if [[ -f /etc/profile.d/aetheros.sh ]]; then
+  # shellcheck disable=SC1091
+  source /etc/profile.d/aetheros.sh
+fi
+
+if [[ -d "${PROJECT_ROOT}/.venv/bin" ]]; then
+  export PATH="${PROJECT_ROOT}/.venv/bin:${PROJECT_ROOT}/bin:${PATH}"
+fi
+
+export AETHER_LIVE_SESSION_ACTIVE=1
+
+SESSION_BIN="${PROJECT_ROOT}/bin/aether-session"
+HUB_BIN="${PROJECT_ROOT}/bin/aether-live-hub"
+if [[ ! -x "${SESSION_BIN}" ]] && command -v aether-session >/dev/null 2>&1; then
+  SESSION_BIN="$(command -v aether-session)"
+fi
+if [[ ! -x "${HUB_BIN}" ]] && command -v aether-live-hub >/dev/null 2>&1; then
+  HUB_BIN="$(command -v aether-live-hub)"
+fi
+
+if command -v sway >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; then
+  if [[ -x "${SESSION_BIN}" ]]; then
+    if "${SESSION_BIN}"; then
+      echo
+      echo "[INFO] Graphical session ended."
+    else
+      echo
+      echo "[WARN] Graphical session failed. Falling back to the text live hub."
+    fi
+  fi
+fi
+
+if [[ -x "${HUB_BIN}" ]]; then
+  "${HUB_BIN}" || true
+fi
+
+# Leave a usable shell without re-entering TTY1 autostart.
+exec /bin/bash --noprofile --norc -i

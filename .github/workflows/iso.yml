@@ -6,7 +6,7 @@ on:
       profile:
         description: "ISO build profile"
         required: true
-        default: "minimal"
+        default: "desktop"
         type: choice
         options:
           - minimal
@@ -17,6 +17,12 @@ on:
   pull_request:
     paths:
       - "iso/**"
+      - "desktop/**"
+      - "bin/aether-session"
+      - "bin/aether-web-desk"
+      - "bin/aether-live-login"
+      - "bin/aether-live-setup"
+      - "install/install-desktop-session.sh"
       - ".github/workflows/iso.yml"
 
 permissions:
@@ -43,7 +49,8 @@ jobs:
           INPUT_PROFILE: ${{ inputs.profile }}
         run: |
           set -euo pipefail
-          profile="${INPUT_PROFILE:-minimal}"
+          # Tag and pull-request builds verify the graphical profile that v* releases ship.
+          profile="${INPUT_PROFILE:-desktop}"
           case "${profile}" in
             minimal|desktop) ;;
             *)
@@ -77,8 +84,8 @@ jobs:
           echo "[INFO] Disk after cleanup:"
           df -h /
           avail_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
-          if [[ "${avail_kb}" -lt 10485760 ]]; then
-            echo "[ERROR] Need at least 10 GiB free for ISO build, have ${avail_kb} KiB"
+          if [[ "${avail_kb}" -lt 12582912 ]]; then
+            echo "[ERROR] Need at least 12 GiB free for the graphical ISO build, have ${avail_kb} KiB"
             exit 1
           fi
 
@@ -121,6 +128,12 @@ jobs:
           test -f dist/SHA256SUMS
           test -f "dist/aetheros-live-$(tr -d '[:space:]' < VERSION)-amd64.manifest.json"
           test -w dist
+          iso_size="$(stat -c '%s' "dist/${{ steps.meta.outputs.iso_name }}")"
+          echo "[INFO] ISO size: ${iso_size} bytes"
+          if [[ "${iso_size}" -gt 2147483648 ]]; then
+            echo "[ERROR] ISO exceeds GitHub's 2 GiB release-asset limit"
+            exit 1
+          fi
 
       - name: Verify ISO in QEMU (UEFI Secure Boot + UEFI + Legacy BIOS)
         run: |

@@ -14,16 +14,16 @@ Inspired by [Atlas-OS](https://github.com/Atlas-OS/Atlas), the live image focuse
 - **Password**: `aether`
 - **Privileges**: passwordless `sudo` enabled inside the live session.
 
-> **Security Note**: TTY1 autologins directly into `aether-live-hub`, and the serial console (`ttyS0`) provides a standard login prompt. Because the live credentials (`aether`/`aether` with passwordless `sudo`) are public, **SSH (`openssh-server` / `ssh.service`) is NOT installed and is disabled/masked by default** in the Live ISO. To opt into SSH inside a live session, change the password first (`passwd aether`), then explicitly install and enable it (`sudo apt-get install -y openssh-server && sudo systemctl unmask ssh && sudo systemctl enable --now ssh`).
+> **Security Note**: On the graphical ISO, TTY1 autologins into the Wayland session and opens the Chromium web desk. If the graphical session cannot start, TTY1 falls back to `aether-live-hub`. The `minimal` profile still autologins TTY1 into `aether-live-hub`. The serial console (`ttyS0`) provides a standard login prompt. Because the live credentials (`aether`/`aether` with passwordless `sudo`) are public, **SSH (`openssh-server` / `ssh.service`) is NOT installed and is disabled/masked by default** in the Live ISO. To opt into SSH inside a live session, change the password first (`passwd aether`), then explicitly install and enable it (`sudo apt-get install -y openssh-server && sudo systemctl unmask ssh && sudo systemctl enable --now ssh`).
 
 ## Build Profiles
 
 | Profile | Contents | Typical Use |
 |---------|----------|-------------|
-| `minimal` (default) | Debian 12 base, Linux kernel, NetworkManager, diagnostics, AetherOS core stack (10 services + SQLite vector store + HTTP dashboard on `127.0.0.1:8011`) | Fast USB boot, servers, recovery, QEMU/CI verification |
-| `desktop` | Everything in `minimal` plus Sway, Waybar, Foot, Fuzzel, `seatd` | Lightweight Wayland workstation session (`aether-session`) |
+| `minimal` | Debian 12 base, Linux kernel, NetworkManager, diagnostics, AetherOS core stack (10 services + SQLite vector store + HTTP dashboard on `127.0.0.1:8011`) | Fast USB boot, servers, recovery, text live hub |
+| `desktop` (release / default) | Everything in `minimal` plus Sway, Waybar, Foot, Fuzzel, `seatd`, and Chromium | Graphical live session that opens the web desk offline |
 
-CI builds the same ISO on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download.
+The v0.13.0 release ISO is the `desktop` profile. CI builds that profile on GitHub-hosted `ubuntu-24.04` runners through `.github/workflows/iso.yml` (`workflow_dispatch`, ISO/desktop pull requests, and `v*` tags). Tag builds publish `aetheros-live-<version>-amd64.iso`, `SHA256SUMS`, the provenance manifest, and `qemu-verification-report.json` to the matching GitHub Release so the Windows installer can verify the download. The ISO must stay under GitHub's 2 GiB per-asset limit.
 
 Build locally on Ubuntu 24.04 / Debian 12:
 
@@ -33,7 +33,7 @@ sudo apt-get update && sudo apt-get install -y \
   grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools \
   ovmf qemu-system-x86
 
-sudo bash iso/build-iso.sh --profile minimal --output dist
+sudo bash iso/build-iso.sh --profile desktop --output dist
 ```
 
 Verify the resulting ISO inside QEMU (UEFI Secure Boot with Microsoft UEFI CA, standard UEFI, and Legacy BIOS):
@@ -112,7 +112,8 @@ Out of the box, the Live ISO boots **100% offline** with:
 - Built-in SQLite vector store (`AETHER_VECTOR_BACKEND=sqlite`) — no ChromaDB required.
 - Deterministic offline fallback planner in `aether-orchestrator` for safe read-only system intents (`df -h`, `free -h`, `uptime`, `systemctl status`, `ls -la`).
 - Local subagent runner fallback in `meta-agent` — no Podman required.
-- Self-contained web dashboard at `http://127.0.0.1:8011/`.
+- Self-contained web desk at `http://127.0.0.1:8011/`, opened automatically in Chromium on the graphical ISO. The launcher waits for the local API, so a slow desk start still lands on the UI. Reopen the window with `Super+P` or `Super+B`. `Ctrl+Shift+P` opens the command palette inside Chromium.
+- Sway starts with the pixman software renderer in virtual machines or when no usable GPU is present, and retries pixman if the first compositor start fails. Real machines keep hardware acceleration. If graphics fail completely, TTY1 opens the text live hub instead of restarting the session in a loop.
 
 Once connected to Wi-Fi or Ethernet (`nmtui` or `nmcli`), opt into heavier extras on demand:
 
@@ -136,5 +137,6 @@ Before distributing an ISO build, verify:
 | Standard UEFI OVMF USB-stick boot | `dist/qemu-verification-report.json` (`results.uefi.status == "PASS"`) |
 | Legacy BIOS disk boot | `dist/qemu-verification-report.json` (`results.bios.status == "PASS"`) |
 | Core services & API | `aether verify --strict` inside booted image (all 10 units `active`) |
+| Graphical web desk | Chromium shows `http://127.0.0.1:8011/`; `Ctrl+Shift+P` opens the palette; `Super+P` reopens the desk |
 | End-to-end agent pipeline | `aether-shell "show disk usage"` → plan `df -h` → `--approve` → `Executed: 1` → audit recorded |
 | Physical hardware test | Flash USB, boot under UEFI Secure Boot, verify network/keyboard/video on target PC |

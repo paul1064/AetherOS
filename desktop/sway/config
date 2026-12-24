@@ -29,11 +29,16 @@ bar {
     swaybar_command waybar
 }
 
+# Chromium talks Wayland directly; Xwayland is unused on the live desk.
+xwayland disable
+
 # Core AetherOS bindings
 bindsym $mod+Return exec $term
 bindsym $mod+d exec $menu
 bindsym $mod+o exec $term --app-id aether-desk -e aether-desk
-bindsym $mod+p exec $term --app-id aether-desk -e aether-desk
+bindsym $mod+p exec aether-web-desk
+bindsym $mod+b exec aether-web-desk
+bindsym $mod+Shift+p exec aether-web-desk
 bindsym $mod+Shift+o exec $term --app-id aether-operator -e aether-operator
 bindsym $mod+a exec $term --app-id aether-status -e aether-status
 bindsym $mod+h exec $term --app-id aether-hub -e aether-live-hub
@@ -82,5 +87,6 @@ bindsym $mod+Shift+7 move container to workspace number 7
 bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 
-# Autostart Aether Desk so the desktop is immediately actionable
-exec $term --app-id aether-desk -e aether-desk
+# Autostart the web desk so the graphical session lands in the browser UI.
+# aether-web-desk waits for http://127.0.0.1:8011/healthz before opening Chromium.
+exec aether-web-desk
