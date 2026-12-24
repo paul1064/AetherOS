@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enhanced documentation structure
 
 ### Fixed
+- Terminal Aether Desk prompt (`p`) accepts typed input again
+- Live hub "Drop to Bash" opens a usable shell and returns to the menu on exit
 - Windows `bash` stub no longer fails meta-agent jobs or shell syntax tests
 - Operator console falls back to a plain status view when curses is unavailable
 - CI now runs the pytest suite

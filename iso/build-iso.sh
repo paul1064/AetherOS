@@ -317,7 +317,8 @@ EOF
 if [[ -f "${HOME}/.bashrc" ]]; then
   source "${HOME}/.bashrc"
 fi
-if [[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]] && command -v aether-live-hub >/dev/null 2>&1; then
+if [[ -z "${AETHER_LIVE_HUB_ACTIVE:-}" ]] && [[ "$(tty 2>/dev/null || true)" == "/dev/tty1" ]] && command -v aether-live-hub >/dev/null 2>&1; then
+  export AETHER_LIVE_HUB_ACTIVE=1
   aether-live-hub
 fi
 EOF
