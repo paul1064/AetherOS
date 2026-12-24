@@ -1,6 +1,12 @@
 # AetherOS – TBC (to be continued)
 
-Stand: 26.11.2026. Pausiert, nicht aufgegeben.
+AetherOS is actively developed. The pause recorded here applies only to the separate RSI idea (a self-improving system). That idea is parked and remains open. The notes below already conclude that RSI will become its own project.
+
+---
+
+## Deutsche Notizen
+
+Stand der RSI-Notiz: 26.11.2026. Die RSI-Idee ist pausiert, nicht aufgegeben. AetherOS selbst wird weiterentwickelt.
 
 ## Warum Pause
 
@@ -33,7 +39,7 @@ Ein einzelner Skill, 10 bis 20 Testaufgaben, vorher zählen, eine Änderung mach
 
 ## Verhältnis zum bestehenden Repo
 
-Auf GitHub gibt es bereits `paul1064/AetherOS` (öffentlich, angelegt 03.04.2026, letzter Push 06.04.2026). Das ist ein anderes Konzept unter demselben Namen: eine KI-Schicht für Linux mit systemd, Ollama, Podman, Hyprland, SQLite, ChromaDB und Btrfs, inklusive Meta-Agent und Self-Heal.
+Dieses Repository ist `paul1064/AetherOS` (öffentlich, angelegt 03.04.2026) und wird aktiv weiterentwickelt. Gegenüber der RSI-Idee ist das bestehende AetherOS ein anderes Konzept unter demselben Namen: eine KI-Schicht für Linux mit systemd, Ollama, Podman, Hyprland, SQLite, ChromaDB und Btrfs, inklusive Meta-Agent und Self-Heal.
 
 Vor dem Weitermachen klären: Ist die RSI-Idee eine Fortsetzung dieses Repos (dann wäre der Meta-Agent der Andockpunkt), oder ein neues Projekt, das einen eigenen Namen braucht?
 
