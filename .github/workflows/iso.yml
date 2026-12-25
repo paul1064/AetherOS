@@ -21,8 +21,11 @@ on:
       - "bin/aether-session"
       - "bin/aether-web-desk"
       - "bin/aether-live-login"
+      - "bin/aether-live-hub"
       - "bin/aether-live-setup"
       - "install/install-desktop-session.sh"
+      - "tests/test_graphical_iso.py"
+      - "tests/test_live_usability.py"
       - ".github/workflows/iso.yml"
 
 permissions:

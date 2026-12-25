@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enhanced documentation structure
 
 ### Fixed
+- Graphical ISO unit test follows the guarded TTY1 login checks after the Drop-to-Bash and desktop-profile merges
 - Terminal Aether Desk prompt (`p`) accepts typed input again
 - Live hub "Drop to Bash" opens a usable shell and returns to the menu on exit
 - Windows `bash` stub no longer fails meta-agent jobs or shell syntax tests
