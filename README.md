@@ -1,3 +1,5 @@
+<p align="center"><img src="./assets/hero.jpg" alt="AetherOS Hero" width="100%" /></p>
+
 # AetherOS
 
 > **Status: Alpha / Prototype — do not install on production machines without a backup.**
