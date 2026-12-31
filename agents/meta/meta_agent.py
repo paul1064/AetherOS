@@ -124,9 +124,28 @@ def _run_job_locally(job_id: int, prompt_file: Path, output_path: Path, payload:
     log(f"job completed locally id={job_id}")
 
 
+def _allowed_images() -> tuple[str, set[str]]:
+    meta_cfg = load_config().raw.get("meta_agent", {})
+    default_image = str(meta_cfg["default_image"])
+    allowed = {default_image}
+    extra = meta_cfg.get("allowed_images", [])
+    if isinstance(extra, (list, tuple, set)):
+        for item in extra:
+            value = str(item).strip()
+            if value:
+                allowed.add(value)
+    return default_image, allowed
+
+
 def launch_job(job: dict) -> None:
     job_id = int(job["id"])
     container_name = f"aether-subagent-{job_id}"
+    default_image, allowed_images = _allowed_images()
+    image_name = str(job.get("image_name") or "") or default_image
+    if image_name not in allowed_images:
+        update_meta_job(job_id, "failed", notes="disallowed container image")
+        raise ValueError("Disallowed container image")
+
     runs_dir = Path(load_config().raw["meta_agent"]["runs_dir"])
     runs_dir.mkdir(parents=True, exist_ok=True)
     output_path = runs_dir / f"job-{job_id}.json"
@@ -150,7 +169,6 @@ def launch_job(job: dict) -> None:
         _run_job_locally(job_id, prompt_file, output_path, payload)
         return
 
-    image_name = job["image_name"] or str(load_config().raw["meta_agent"]["default_image"])
     update_meta_job(
         job_id,
         "running",
@@ -197,17 +215,28 @@ def reconcile_running_jobs() -> None:
     if use_local_runner():
         return
 
-    for job in fetch_meta_jobs("running", limit=100):
-        container_name = job["container_name"]
+    jobs = fetch_meta_jobs("running", limit=100)
+    if not jobs:
+        return
+
+    proc = subprocess.run(
+        ["podman", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}"],
+        text=True,
+        capture_output=True,
+        timeout=30,
+    )
+    container_states: dict[str, str] = {}
+    for line in proc.stdout.splitlines():
+        if "\t" not in line:
+            continue
+        name, status = line.split("\t", 1)
+        container_states[name.strip()] = status.strip()
+
+    for job in jobs:
+        container_name = str(job["container_name"] or "").strip()
         output_path = Path(job["output_path"]) if job["output_path"] else None
-        proc = subprocess.run(
-            ["podman", "ps", "-a", "--format", "{{.Names}} {{.Status}}"],
-            text=True,
-            capture_output=True,
-            timeout=30,
-        )
-        ps_text = proc.stdout
-        if container_name and container_name in ps_text and "Exited" not in ps_text:
+        status = container_states.get(container_name, "")
+        if container_name and status and "exited" not in status.lower():
             continue
 
         if output_path and output_path.exists():

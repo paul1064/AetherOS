@@ -95,3 +95,66 @@ def test_api_read_and_auth_endpoints(monkeypatch, tmp_path: Path) -> None:
     assert meta.status_code == 200
     job_id = meta.json()["job_id"]
     assert client.get(f"/meta/jobs/{job_id}").status_code == 200
+
+
+def test_api_security_allowlists_and_desk_session_hardening(monkeypatch, tmp_path: Path) -> None:
+    client, token = _make_client(monkeypatch, tmp_path)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Loopback Host / Origin / Sec-Fetch-Site enforcement on /local/desk-session
+    assert (
+        client.get("/local/desk-session", headers={"Host": "evil.rebind:8011"}).status_code == 403
+    )
+    assert (
+        client.get("/local/desk-session", headers={"Origin": "http://evil.example"}).status_code
+        == 403
+    )
+    assert (
+        client.get("/local/desk-session", headers={"Sec-Fetch-Site": "cross-site"}).status_code
+        == 403
+    )
+    ok_session = client.get(
+        "/local/desk-session",
+        headers={
+            "Host": "127.0.0.1:8011",
+            "Origin": "http://127.0.0.1:8011",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
+    assert ok_session.status_code == 200
+    assert ok_session.json()["token"] == token
+    assert (
+        client.get("/local/desk-session", headers={"Host": "[::1]:8011"}).status_code == 200
+    )
+
+    # Disallowed container image on POST /meta/jobs
+    bad_meta = client.post(
+        "/meta/jobs",
+        json={
+            "name": "bad-img",
+            "role": "analysis",
+            "prompt": "check state",
+            "image_name": "docker.io/evil/escape:latest",
+        },
+        headers=headers,
+    )
+    assert bad_meta.status_code == 400
+
+    # Unknown capability profile on POST /governance/profiles
+    bad_profile = client.post(
+        "/governance/profiles",
+        json={"source_name": "aether-api", "capability_profile": "root-unrestricted"},
+        headers=headers,
+    )
+    assert bad_profile.status_code == 400
+
+    good_profile = client.post(
+        "/governance/profiles",
+        json={"source_name": "aether-api", "capability_profile": "observer"},
+        headers=headers,
+    )
+    assert good_profile.status_code == 200
+
+    # Outside pytest, testclient/testserver must not be trusted
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    assert client.get("/local/desk-session").status_code == 403

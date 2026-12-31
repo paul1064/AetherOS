@@ -173,7 +173,10 @@ def extract_html_document(text: str) -> str | None:
     lowered = cleaned.lower()
     if "<html" not in lowered and "<!doctype html" not in lowered:
         return None
-    if re.search(r"""<(?:script|link|img|iframe)[^>]+(?:src|href)\s*=\s*['"]https?://""", lowered):
+    if re.search(
+        r"""<(?:script|link|img|iframe)[^>]+(?:src|href)\s*=\s*['"](?:https?:)?//""",
+        lowered,
+    ):
         return None
     return cleaned
 
