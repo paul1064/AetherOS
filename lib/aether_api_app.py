@@ -9,6 +9,7 @@ import os
 import secrets
 import subprocess
 import sys
+import urllib.parse
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, cast
@@ -32,6 +33,7 @@ from aether_core import (
     list_models,
     load_config,
     load_memory_graph,
+    load_policy,
     propose_command,
     recent_audit,
     recent_events,
@@ -116,7 +118,43 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="AetherOS Local Control API", version="0.13.0", lifespan=lifespan)
 
-LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
+
+
+def _extract_host_header_hostname(raw_host: str) -> str:
+    value = raw_host.strip().lower()
+    if not value or any(ch in value for ch in ("/", "\\", "@", "?", "#", " ")):
+        return ""
+    if value.startswith("["):
+        end = value.find("]")
+        if end == -1:
+            return ""
+        hostname = value[1:end]
+        rest = value[end + 1 :]
+        if rest and (not rest.startswith(":") or not rest[1:].isdigit()):
+            return ""
+        return hostname
+    if value.count(":") == 1:
+        hostname, port = value.split(":", 1)
+        if not port.isdigit():
+            return ""
+        return hostname
+    return value
+
+
+def _allowed_meta_images() -> set[str]:
+    meta_cfg = load_config().raw.get("meta_agent", {})
+    allowed: set[str] = set()
+    default_image = meta_cfg.get("default_image")
+    if default_image:
+        allowed.add(str(default_image))
+    extra = meta_cfg.get("allowed_images", [])
+    if isinstance(extra, (list, tuple, set)):
+        for item in extra:
+            value = str(item).strip()
+            if value:
+                allowed.add(value)
+    return allowed
 
 
 class SubmitPromptRequest(BaseModel):
@@ -173,9 +211,26 @@ def dashboard() -> str:
 
 @app.get("/local/desk-session")
 def desk_session(request: Request) -> dict[str, str]:
-    host = request.client.host if request.client else ""
-    if host not in LOOPBACK_HOSTS:
+    in_pytest = "PYTEST_CURRENT_TEST" in os.environ
+    allowed_clients = LOOPBACK_HOSTS | ({"testclient"} if in_pytest else set())
+    allowed_hosts = LOOPBACK_HOSTS | ({"testserver"} if in_pytest else set())
+    client_host = (request.client.host if request.client else "").strip().lower()
+    if client_host not in allowed_clients:
         raise HTTPException(status_code=403, detail="Desk session is loopback-only")
+    hostname = _extract_host_header_hostname(request.headers.get("host", ""))
+    if hostname not in allowed_hosts:
+        raise HTTPException(status_code=403, detail="Invalid Host header for loopback desk session")
+    sec_fetch_site = request.headers.get("sec-fetch-site")
+    if sec_fetch_site is not None and sec_fetch_site.strip().lower() not in {"same-origin", "none"}:
+        raise HTTPException(status_code=403, detail="Cross-site desk session request blocked")
+    origin = request.headers.get("origin")
+    if origin is not None:
+        parsed = urllib.parse.urlparse(origin.strip())
+        origin_host = (parsed.hostname or "").lower()
+        if parsed.scheme.lower() not in {"http", "https"} or origin_host not in allowed_hosts:
+            raise HTTPException(
+                status_code=403, detail="Invalid Origin header for loopback desk session"
+            )
     return {
         "token": ensure_api_token(),
         "mode": "live" if is_live_mode() else "host",
@@ -416,6 +471,8 @@ def config() -> dict[str, Any]:
 
 @app.post("/meta/jobs", dependencies=[Depends(require_api_token)])
 def meta_job_create(request: MetaJobRequest) -> dict[str, Any]:
+    if request.image_name and request.image_name not in _allowed_meta_images():
+        raise HTTPException(status_code=400, detail="Disallowed container image")
     job_id = create_meta_job(
         name=request.name,
         role=request.role,
@@ -471,6 +528,9 @@ def governance_profiles() -> list[dict[str, Any]]:
     dependencies=[Depends(require_api_token)],
 )
 def governance_profile_update(request: GovernanceProfileRequest) -> dict[str, Any]:
+    valid_profiles = load_policy().get("capability_profiles", {})
+    if not isinstance(valid_profiles, dict) or request.capability_profile not in valid_profiles:
+        raise HTTPException(status_code=400, detail="Unknown capability profile")
     update_governance_profile(request.source_name, request.capability_profile)
     event_data = {
         "source_name": request.source_name,

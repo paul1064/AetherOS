@@ -74,6 +74,15 @@ Set-Content -LiteralPath (Join-Path '{out_dir}' 'SHA256SUMS') -Value "$hash  aet
 $chk = Test-AetherIsoChecksum -IsoPath $fakeIso
 if (-not $chk.Valid) {{ throw 'Expected valid ISO checksum' }}
 
+# 7. Fail-Closed when SHA256SUMS is missing
+$noSumsDir = Join-Path '{out_dir}' 'no_sums'
+New-Item -ItemType Directory -Path $noSumsDir -Force | Out-Null
+$isoNoSums = Join-Path $noSumsDir 'aetheros-unverified.iso'
+Set-Content -LiteralPath $isoNoSums -Value 'aetheros-unverified-payload' -NoNewline
+$chkNoSums = Test-AetherIsoChecksum -IsoPath $isoNoSums
+if ($chkNoSums.Valid) {{ throw 'Expected Fail-Closed (Valid = $false) when SHA256SUMS is missing' }}
+if ([string]::IsNullOrWhiteSpace($chkNoSums.Actual)) {{ throw 'Expected computed SHA-256 hash in Fail-Closed result' }}
+
 Write-Output 'WIN_CORE_OK'
 """
     proc = subprocess.run([ps, "-NoProfile", "-Command", script], text=True, capture_output=True, timeout=30)

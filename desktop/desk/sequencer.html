@@ -1,119 +1,738 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Aether 909+303</title>
   <style>
-    :root { color-scheme: dark; }
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b1016;
+      --sunken: #070b10;
+      --panel: #121922;
+      --over: #18222e;
+      --ink: #e8eff7;
+      --muted: #96a8bc;
+      --line: #2b3948;
+      --line-hi: #647c96;
+      --ring: #7dd3fc;
+      --kick: #38bdf8;
+      --on-kick: #06131e;
+      --hat: #fbbf24;
+      --on-hat: #1f1402;
+      --a303: #4ade80;
+      --on-a303: #052010;
+      --b303: #2dd4bf;
+      --on-b303: #06131e;
+      --danger: #f87171;
+      --danger-soft: #331417;
+      --font: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", system-ui, sans-serif;
+      --mono: "JetBrainsMono Nerd Font", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3f6fa;
+      --sunken: #e7edf4;
+      --panel: #ffffff;
+      --over: #e7edf4;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --line-hi: #64748b;
+      --ring: #0284c7;
+      --kick: #0369a1;
+      --on-kick: #ffffff;
+      --hat: #92400e;
+      --on-hat: #ffffff;
+      --a303: #166534;
+      --on-a303: #ffffff;
+      --b303: #0f766e;
+      --on-b303: #ffffff;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+    }
+
+    * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      background: #12181f;
-      color: #eef3f7;
-      font-family: "Segoe UI", sans-serif;
-      padding: 16px;
+      padding: 14px 16px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.4;
     }
-    h1 { margin: 0 0 8px; font-size: 1.2rem; }
-    .row { display: flex; gap: 6px; margin: 6px 0; align-items: center; }
-    .label { width: 52px; color: #9aabba; font-size: 0.85rem; }
+
+    .wrap {
+      max-inline-size: 960px;
+      margin-inline: auto;
+      display: grid;
+      gap: 10px;
+    }
+
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-block-end: 10px;
+      border-block-end: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .sub {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .readout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill {
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-block-size: 34px;
+      padding: 0 12px;
+      background: var(--over);
+      color: var(--ink);
+      border: 1px solid var(--line-hi);
+      border-radius: 4px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--kick);
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    .btn-play {
+      background: var(--kick);
+      color: var(--on-kick);
+      border-color: var(--kick);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger);
+      background: var(--panel);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-soft);
+    }
+
+    .btn-preset.active {
+      background: var(--kick);
+      color: var(--on-kick);
+      border-color: var(--kick);
+    }
+
+    .btn-theme {
+      min-inline-size: 34px;
+      padding: 0 8px;
+    }
+
+    .sep {
+      inline-size: 1px;
+      block-size: 22px;
+      background: var(--line);
+      margin-inline: 2px;
+    }
+
+    .bpm-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-inline-start: auto;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bpm-box input {
+      inline-size: 120px;
+      accent-color: var(--kick);
+    }
+
+    .icon {
+      inline-size: 15px;
+      block-size: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      padding-block-end: 4px;
+    }
+
+    .matrix {
+      display: grid;
+      gap: 8px;
+      min-inline-size: 680px;
+      padding: 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .track-head {
+      inline-size: 112px;
+      flex: 0 0 112px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .track-name {
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 2px;
+      flex: 0 0 auto;
+    }
+
+    .mute {
+      min-block-size: 26px;
+      padding: 0 8px;
+      font-size: 0.72rem;
+      border-color: var(--line-hi);
+      background: var(--sunken);
+    }
+
+    .mute[aria-pressed="true"] {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .bars {
+      display: flex;
+      gap: 12px;
+    }
+
+    .bar {
+      display: flex;
+      gap: 4px;
+    }
+
+    .num-cell {
+      inline-size: 32px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .num-cell.downbeat {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
     button.step {
-      width: 28px;
-      height: 28px;
-      border: 1px solid #334250;
-      background: #24303a;
-      color: #eef3f7;
-      cursor: pointer;
+      inline-size: 32px;
+      block-size: 38px;
+      padding: 0;
+      background: var(--sunken);
+      border: 1px solid var(--line-hi);
+      border-radius: 4px;
     }
-    button.step.on { background: #3aa0ff; color: #081018; }
-    button.step.play { outline: 2px solid #7dcea0; }
-    .controls { display: flex; gap: 8px; margin: 12px 0; }
-    button.ctrl {
-      background: #3aa0ff;
-      color: #081018;
-      border: 0;
-      padding: 8px 12px;
-      cursor: pointer;
+
+    button.step.on[data-t="0"] {
+      background: var(--kick);
+      border-color: var(--kick);
+      color: var(--on-kick);
+    }
+
+    button.step.on[data-t="1"] {
+      background: var(--hat);
+      border-color: var(--hat);
+      color: var(--on-hat);
+    }
+
+    button.step.on[data-t="2"] {
+      background: var(--a303);
+      border-color: var(--a303);
+      color: var(--on-a303);
+    }
+
+    button.step.on[data-t="3"] {
+      background: var(--b303);
+      border-color: var(--b303);
+      color: var(--on-b303);
+    }
+
+    button.step.play {
+      box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 1px var(--ink);
+    }
+
+    .row.muted button.step.on {
+      opacity: 0.35;
+    }
+
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding-block-start: 2px;
+    }
+
+    @media (pointer: coarse) {
+      button.step,
+      .num-cell {
+        inline-size: 44px;
+      }
+
+      button.step {
+        block-size: 44px;
+      }
+
+      button {
+        min-block-size: 44px;
+      }
+
+      .matrix {
+        min-inline-size: 890px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 10px;
+      }
+
+      .bpm-box {
+        margin-inline-start: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
     }
   </style>
 </head>
 <body>
-  <h1>Aether 909+303 · 4×16</h1>
-  <p>Offline Step-Sequencer. Kick, Hat, 303 A/B.</p>
-  <div class="controls">
-    <button class="ctrl" id="play" type="button">Play</button>
-    <button class="ctrl" id="stop" type="button">Stop</button>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Aether 909+303 · 4×16</h1>
+        <p class="sub">Offline Step-Sequencer · Sandboxed · WebAudio Master-Limit &lt;= 0.12</p>
+      </div>
+      <div class="readout">
+        <span class="pill" id="step-readout">Step 01 / 16</span>
+        <span class="pill" id="audio-readout">Gain 0.12</span>
+        <button type="button" class="btn-theme" id="theme-btn" aria-pressed="false" aria-label="Zum hellen Design wechseln" title="Design umschalten">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="btn-play" id="play" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        Play
+      </button>
+      <button type="button" id="stop">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12"></rect>
+        </svg>
+        Stop
+      </button>
+      <button type="button" class="btn-danger" id="clear">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6l-1 14H6L5 6"></path>
+        </svg>
+        Clear
+      </button>
+      <button type="button" id="export-json">JSON</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="btn-preset active" data-preset="tekno">Tekno 909</button>
+      <button type="button" class="btn-preset" data-preset="acid">Acid 303</button>
+      <button type="button" class="btn-preset" data-preset="break">Break</button>
+      <label class="bpm-box" for="bpm">
+        <span>BPM</span>
+        <input id="bpm" type="range" min="90" max="165" value="132" />
+        <span id="bpm-val">132</span>
+      </label>
+    </div>
+
+    <div class="matrix-scroll">
+      <div class="matrix" id="grid" role="group" aria-label="4 mal 16 Step-Matrix"></div>
+    </div>
+
+    <div class="foot">
+      <span>4×4 Taktgruppierung · In-Place-DOM-Updates (Fokus bleibt erhalten)</span>
+      <span id="status" aria-live="polite">Bereit.</span>
+    </div>
   </div>
-  <div id="grid"></div>
+
   <script>
-    const tracks = ["Kick", "Hat", "303 A", "303 B"];
-    const steps = 16;
-    const state = tracks.map(() => Array(steps).fill(false));
-    state[0][0] = state[0][4] = state[0][8] = state[0][12] = true;
-    state[1][2] = state[1][6] = state[1][10] = state[1][14] = true;
-    state[2][0] = state[2][3] = state[2][8] = state[2][11] = true;
+    const TRACKS = [
+      { name: "Kick", color: "var(--kick)" },
+      { name: "Hat", color: "var(--hat)" },
+      { name: "303 A", color: "var(--a303)" },
+      { name: "303 B", color: "var(--b303)" }
+    ];
+    const STEPS = 16;
+    const PRESETS = {
+      tekno: { bpm: 132, rows: [[0, 4, 8, 12], [2, 6, 10, 14], [0, 3, 6, 11, 14], [8, 10, 15]] },
+      acid: { bpm: 138, rows: [[0, 4, 8, 12, 15], [2, 6, 7, 10, 14], [0, 2, 3, 7, 9, 11, 14], [4, 5, 12, 13]] },
+      break: { bpm: 126, rows: [[0, 6, 10], [0, 2, 4, 6, 8, 10, 12, 14, 15], [3, 11], [7, 13]] }
+    };
+
+    const state = TRACKS.map(() => Array(STEPS).fill(false));
+    const muted = TRACKS.map(() => false);
+    const btns = TRACKS.map(() => []);
     let timer = null;
     let cursor = 0;
+    let lastCursor = -1;
+    let bpm = 132;
     let audio = null;
+    let master = null;
+
     const grid = document.getElementById("grid");
+    const playBtn = document.getElementById("play");
+    const themeBtn = document.getElementById("theme-btn");
+    const stepReadout = document.getElementById("step-readout");
+    const statusEl = document.getElementById("status");
+    const bpmInput = document.getElementById("bpm");
+    const bpmVal = document.getElementById("bpm-val");
+
+    function applyTheme(theme) {
+      const safe = theme === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = safe;
+      themeBtn.setAttribute("aria-pressed", String(safe === "light"));
+      themeBtn.setAttribute(
+        "aria-label",
+        safe === "light" ? "Zum dunklen Design wechseln" : "Zum hellen Design wechseln"
+      );
+    }
+
     function ensureAudio() {
-      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audio = new Ctx();
+        master = audio.createGain();
+        master.gain.value = 0.12;
+        master.connect(audio.destination);
+      }
+      if (audio.state === "suspended") audio.resume().catch(() => {});
       return audio;
     }
-    function beep(freq, dur, type) {
+
+    function voice(freq, endFreq, dur, type, level) {
       const ctx = ensureAudio();
+      if (!ctx || !master) return;
+      const now = ctx.currentTime;
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const g = ctx.createGain();
       osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + dur);
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(Math.min(level, 1), now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
     }
-    function render() {
+
+    function buildGrid() {
       grid.replaceChildren();
-      tracks.forEach((name, track) => {
+      const head = document.createElement("div");
+      head.className = "row";
+      const spacer = document.createElement("div");
+      spacer.className = "track-head";
+      spacer.textContent = "Spur / Mute";
+      head.append(spacer);
+      const hBars = document.createElement("div");
+      hBars.className = "bars";
+      for (let b = 0; b < 4; b += 1) {
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        for (let i = 0; i < 4; i += 1) {
+          const s = b * 4 + i;
+          const nc = document.createElement("div");
+          nc.className = "num-cell" + (i === 0 ? " downbeat" : "");
+          nc.textContent = String(s + 1);
+          bar.append(nc);
+        }
+        hBars.append(bar);
+      }
+      head.append(hBars);
+      grid.append(head);
+
+      TRACKS.forEach((tr, t) => {
         const row = document.createElement("div");
         row.className = "row";
-        const label = document.createElement("div");
-        label.className = "label";
-        label.textContent = name;
-        row.append(label);
-        for (let step = 0; step < steps; step += 1) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "step" + (state[track][step] ? " on" : "") + (step === cursor && timer ? " play" : "");
-          btn.addEventListener("click", () => {
-            state[track][step] = !state[track][step];
-            render();
-          });
-          row.append(btn);
+        const th = document.createElement("div");
+        th.className = "track-head";
+        const name = document.createElement("span");
+        name.className = "track-name";
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.style.background = tr.color;
+        const tx = document.createElement("span");
+        tx.textContent = tr.name;
+        name.append(dot, tx);
+
+        const mBtn = document.createElement("button");
+        mBtn.type = "button";
+        mBtn.className = "mute";
+        mBtn.textContent = "M";
+        mBtn.setAttribute("aria-pressed", "false");
+        mBtn.setAttribute("aria-label", tr.name + " stummschalten");
+        mBtn.addEventListener("click", () => {
+          muted[t] = !muted[t];
+          mBtn.setAttribute("aria-pressed", String(muted[t]));
+          row.classList.toggle("muted", muted[t]);
+          statusEl.textContent = tr.name + (muted[t] ? " stumm" : " aktiv");
+        });
+        th.append(name, mBtn);
+        row.append(th);
+
+        const bars = document.createElement("div");
+        bars.className = "bars";
+        for (let b = 0; b < 4; b += 1) {
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          for (let i = 0; i < 4; i += 1) {
+            const s = b * 4 + i;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "step";
+            btn.dataset.t = String(t);
+            btn.setAttribute("aria-pressed", "false");
+            btn.setAttribute("aria-label", tr.name + " Step " + (s + 1) + " (Takt " + (b + 1) + "." + (i + 1) + ")");
+            btn.addEventListener("click", () => {
+              state[t][s] = !state[t][s];
+              syncStep(t, s);
+            });
+            btns[t][s] = btn;
+            bar.append(btn);
+          }
+          bars.append(bar);
         }
+        row.append(bars);
         grid.append(row);
       });
     }
-    function tick() {
-      if (state[0][cursor]) beep(90, 0.12, "sine");
-      if (state[1][cursor]) beep(800, 0.04, "square");
-      if (state[2][cursor]) beep(196, 0.16, "sawtooth");
-      if (state[3][cursor]) beep(246, 0.16, "sawtooth");
-      cursor = (cursor + 1) % steps;
-      render();
+
+    function syncStep(t, s) {
+      const b = btns[t][s];
+      const on = state[t][s];
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
     }
-    document.getElementById("play").addEventListener("click", () => {
+
+    function syncAll() {
+      for (let t = 0; t < TRACKS.length; t += 1) {
+        for (let s = 0; s < STEPS; s += 1) syncStep(t, s);
+      }
+    }
+
+    function markPlayhead(idx) {
+      if (lastCursor >= 0) {
+        for (let t = 0; t < TRACKS.length; t += 1) btns[t][lastCursor].classList.remove("play");
+      }
+      if (idx >= 0) {
+        for (let t = 0; t < TRACKS.length; t += 1) btns[t][idx].classList.add("play");
+        stepReadout.textContent = "Step " + String(idx + 1).padStart(2, "0") + " / 16";
+      } else {
+        stepReadout.textContent = "Step 01 / 16";
+      }
+      lastCursor = idx;
+    }
+
+    function loadPreset(name) {
+      const p = PRESETS[name];
+      if (!p) return;
+      for (let t = 0; t < TRACKS.length; t += 1) {
+        state[t].fill(false);
+        (p.rows[t] || []).forEach((idx) => { state[t][idx] = true; });
+      }
+      bpm = p.bpm;
+      bpmInput.value = String(bpm);
+      bpmVal.textContent = String(bpm);
+      document.querySelectorAll(".btn-preset").forEach((el) => {
+        el.classList.toggle("active", el.dataset.preset === name);
+      });
+      syncAll();
+      if (timer) {
+        stopTimer();
+        startTimer();
+      }
+      statusEl.textContent = "Preset geladen: " + name + " (" + bpm + " BPM)";
+    }
+
+    function tick() {
+      if (document.hidden) {
+        stopAll();
+        return;
+      }
+      const s = cursor;
+      if (!muted[0] && state[0][s]) voice(125, 42, 0.14, "sine", 0.95);
+      if (!muted[1] && state[1][s]) voice(920, 420, 0.035, "square", 0.22);
+      if (!muted[2] && state[2][s]) voice(110 + (s % 4) * 18, 98, 0.16, "sawtooth", 0.45);
+      if (!muted[3] && state[3][s]) voice(164 + (s % 3) * 24, 146, 0.14, "sawtooth", 0.38);
+      markPlayhead(s);
+      cursor = (s + 1) % STEPS;
+    }
+
+    function startTimer() {
+      const ms = Math.max(85, Math.round((60000 / bpm) / 4));
+      timer = setInterval(tick, ms);
+    }
+
+    function stopTimer() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function stopAll() {
+      stopTimer();
+      cursor = 0;
+      markPlayhead(-1);
+      playBtn.setAttribute("aria-pressed", "false");
+      statusEl.textContent = "Gestoppt.";
+    }
+
+    playBtn.addEventListener("click", () => {
       ensureAudio();
       if (timer) return;
-      timer = setInterval(tick, 140);
+      playBtn.setAttribute("aria-pressed", "true");
+      statusEl.textContent = "Läuft · " + bpm + " BPM";
       tick();
+      startTimer();
     });
-    document.getElementById("stop").addEventListener("click", () => {
-      if (timer) clearInterval(timer);
-      timer = null;
-      cursor = 0;
-      render();
+    document.getElementById("stop").addEventListener("click", stopAll);
+    document.getElementById("clear").addEventListener("click", () => {
+      TRACKS.forEach((_, t) => state[t].fill(false));
+      syncAll();
+      statusEl.textContent = "Pattern geleert.";
     });
-    render();
+    document.getElementById("export-json").addEventListener("click", () => {
+      const data = JSON.stringify({ name: "Aether 909+303", bpm: bpm, pattern: state }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "aether-909-303.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      statusEl.textContent = "Pattern exportiert.";
+    });
+    bpmInput.addEventListener("input", () => {
+      bpm = Number(bpmInput.value);
+      bpmVal.textContent = String(bpm);
+      if (timer) {
+        stopTimer();
+        startTimer();
+      }
+    });
+    themeBtn.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
+    document.querySelectorAll(".btn-preset").forEach((el) => {
+      el.addEventListener("click", () => loadPreset(el.dataset.preset));
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && timer) stopAll();
+    });
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "aether-theme" && (ev.data.theme === "light" || ev.data.theme === "dark")) {
+        applyTheme(ev.data.theme);
+      }
+    });
+
+    buildGrid();
+    loadPreset("tekno");
   </script>
 </body>
 </html>

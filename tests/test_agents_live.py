@@ -172,3 +172,38 @@ def test_orchestrator_connection_error_logs_info_once_in_offline_mode(monkeypatc
     assert len(orch_events) == 1
     assert orch_events[0]["level"] == "info"
     assert "warning" not in [row["level"] for row in orch_events]
+
+
+def test_meta_agent_reconcile_running_jobs_is_line_bound(monkeypatch, tmp_path: Path) -> None:
+    core = _setup_live_env(monkeypatch, tmp_path)
+    meta = _load_script_module("meta_agent_reconcile_mod", REPO_ROOT / "agents" / "meta" / "meta_agent.py")
+
+    job_up = core.create_meta_job("up-job", "analysis", "stay running", "", "")
+    job_exited = core.create_meta_job("exited-job", "analysis", "mark failed", "", "")
+    core.update_meta_job(job_up, "running", container_name="aether-subagent-1", output_path=str(tmp_path / "up.json"))
+    core.update_meta_job(job_exited, "running", container_name="aether-subagent-2", output_path=str(tmp_path / "missing.json"))
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, **_kwargs):  # noqa: ANN001
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(
+            cmd,
+            0,
+            stdout=(
+                "unrelated-container\tExited (0) 3 minutes ago\n"
+                "aether-subagent-1\tUp 4 minutes\n"
+                "aether-subagent-2\tExited (1) 10 seconds ago\n"
+            ),
+            stderr="",
+        )
+
+    monkeypatch.setattr(meta, "use_local_runner", lambda: False)
+    monkeypatch.setattr(meta.subprocess, "run", fake_run)
+
+    meta.reconcile_running_jobs()
+
+    assert len(calls) == 1
+    assert calls[0] == ["podman", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}"]
+    assert dict(core.fetch_meta_job(job_up))["status"] == "running"
+    assert dict(core.fetch_meta_job(job_exited))["status"] == "failed"

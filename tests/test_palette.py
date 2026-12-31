@@ -181,3 +181,9 @@ def test_shell_proposal_still_requires_governance() -> None:
     proposal = resolve_palette_command("df -h")
     assert proposal["action"] == "proposal"
     assert proposal["match_type"] == "governance"
+
+
+def test_shell_prefix_with_daw_hint_requires_governance() -> None:
+    proposal = resolve_palette_command("sudo ableton")
+    assert proposal["action"] == "proposal"
+    assert proposal["match_type"] == "governance"

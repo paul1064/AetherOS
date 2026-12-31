@@ -1,25 +1,48 @@
+/* AetherOS Waybar — Tactical Obsidian GTK3 Theme
+ * Mirrors design-system/aetheros/tokens.css via GTK @define-color (density: 8, solid surfaces)
+ */
+
+@define-color surface #0b1016;
+@define-color surface_elevated #121922;
+@define-color surface_overlay #18222e;
+@define-color on_surface #e8eff7;
+@define-color muted #96a8bc;
+@define-color border_subtle #2b3948;
+@define-color primary #38bdf8;
+@define-color success #4ade80;
+@define-color warning #fbbf24;
+@define-color danger #f87171;
+
 * {
   border: none;
   border-radius: 0;
-  font-family: "JetBrainsMono Nerd Font", "DejaVu Sans Mono", monospace;
+  font-family: "JetBrainsMono Nerd Font", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", monospace;
   font-size: 13px;
   min-height: 0;
 }
 
 window#waybar {
-  background: rgba(15, 23, 42, 0.88);
-  color: #e5eef7;
+  background: @surface;
+  color: @on_surface;
+  border-bottom: 1px solid @border_subtle;
 }
 
 #workspaces button {
   padding: 0 10px;
-  color: #94a3b8;
+  color: @muted;
+  border-bottom: 2px solid transparent;
 }
 
 #workspaces button.active,
 #workspaces button.focused {
-  color: #f8fafc;
-  background: rgba(56, 189, 248, 0.22);
+  color: @on_surface;
+  background: @surface_overlay;
+  border-bottom: 2px solid @primary;
+}
+
+#workspaces button:hover {
+  background: @surface_elevated;
+  color: @on_surface;
 }
 
 #custom-aether,
@@ -29,12 +52,37 @@ window#waybar {
 #network,
 #battery,
 #custom-api {
-  margin: 6px 0;
-  padding: 0 12px;
-  background: rgba(30, 41, 59, 0.9);
-  border-radius: 999px;
+  margin: 4px 3px;
+  padding: 0 10px;
+  background: @surface_elevated;
+  color: @on_surface;
+  border: 1px solid @border_subtle;
+  border-radius: 4px;
 }
 
 #custom-api {
-  color: #7dd3fc;
+  color: @primary;
+}
+
+#custom-api.online {
+  color: @success;
+}
+
+#custom-api.offline {
+  color: @danger;
+  border-color: @danger;
+}
+
+#battery.warning,
+#cpu.warning,
+#memory.warning {
+  color: @warning;
+  border-color: @warning;
+}
+
+#battery.critical,
+#cpu.critical,
+#network.disconnected {
+  color: @danger;
+  border-color: @danger;
 }

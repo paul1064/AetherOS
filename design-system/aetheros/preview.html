@@ -1,0 +1,2553 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AetherOS — Design-Preview</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --color-surface: #0b1016;
+      --color-surface-sunken: #070b10;
+      --color-surface-elevated: #121922;
+      --color-surface-overlay: #18222e;
+      --color-on-surface: #e8eff7;
+      --color-muted: #96a8bc;
+      --color-border: #2b3948;
+      --color-border-strong: #647c96;
+      --color-focus-ring: #7dd3fc;
+
+      --color-primary: #38bdf8;
+      --color-on-primary: #06131e;
+      --color-primary-hover: #7dd3fc;
+      --color-primary-soft: #102b3d;
+
+      --color-success: #4ade80;
+      --color-on-success: #052010;
+      --color-success-soft: #0d2b1b;
+
+      --color-warning: #fbbf24;
+      --color-on-warning: #1f1402;
+      --color-warning-soft: #2d2106;
+
+      --color-danger: #f87171;
+      --color-on-danger: #260808;
+      --color-danger-soft: #331417;
+
+      --color-accent-teal: #2dd4bf;
+      --scrim: rgba(4, 8, 12, 0.74);
+
+      --font-heading: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+      --font-body: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+      --font-mono: "JetBrainsMono Nerd Font", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", ui-monospace, monospace;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-full: 9999px;
+
+      --motion-fast: 100ms;
+      --motion-enter: 160ms;
+      --motion-exit: 110ms;
+      --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+      --shadow-overlay: 0 20px 44px rgba(0, 0, 0, 0.56);
+      --shadow-window: 0 14px 32px rgba(0, 0, 0, 0.48);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --color-surface: #f3f6fa;
+      --color-surface-sunken: #e7edf4;
+      --color-surface-elevated: #ffffff;
+      --color-surface-overlay: #ffffff;
+      --color-on-surface: #0f172a;
+      --color-muted: #475569;
+      --color-border: #cbd5e1;
+      --color-border-strong: #64748b;
+      --color-focus-ring: #0284c7;
+
+      --color-primary: #0369a1;
+      --color-on-primary: #ffffff;
+      --color-primary-hover: #075985;
+      --color-primary-soft: #e0f2fe;
+
+      --color-success: #166534;
+      --color-on-success: #ffffff;
+      --color-success-soft: #dcfce7;
+
+      --color-warning: #92400e;
+      --color-on-warning: #ffffff;
+      --color-warning-soft: #fef3c7;
+
+      --color-danger: #b91c1c;
+      --color-on-danger: #ffffff;
+      --color-danger-soft: #fee2e2;
+
+      --color-accent-teal: #0f766e;
+      --scrim: rgba(15, 23, 42, 0.48);
+
+      --shadow-overlay: 0 16px 36px rgba(15, 23, 42, 0.18);
+      --shadow-window: 0 12px 28px rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { block-size: 100%; }
+
+    body {
+      margin: 0;
+      background-color: var(--color-surface);
+      background-image:
+        linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      background-position: -1px -1px;
+      color: var(--color-on-surface);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: var(--color-surface);
+      opacity: 0.88;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      min-block-size: 34px;
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      color: var(--color-on-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--motion-ease),
+                  border-color var(--motion-fast) var(--motion-ease),
+                  color var(--motion-fast) var(--motion-ease),
+                  transform var(--motion-fast) var(--motion-ease);
+    }
+
+    button:hover {
+      background: var(--color-surface-overlay);
+      border-color: var(--color-primary);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [role="option"]:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      border-color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+      color: var(--color-on-primary);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--color-border);
+    }
+
+    .btn-danger {
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+      background: var(--color-surface-elevated);
+    }
+
+    .btn-danger:hover {
+      background: var(--color-danger-soft);
+      border-color: var(--color-danger);
+    }
+
+    .icon {
+      inline-size: 16px;
+      block-size: 16px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-lg {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Desktop Workspace Shell */
+    .desktop {
+      position: relative;
+      z-index: 1;
+      block-size: calc(100% - 48px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-block: var(--space-4) var(--space-5);
+      padding-inline: var(--space-5);
+    }
+
+    .workspace {
+      max-inline-size: 1200px;
+      margin-inline: auto;
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    /* Header Bar */
+    .ws-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-block-end: var(--space-3);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-inline-size: 0;
+    }
+
+    .brand-mark {
+      inline-size: 36px;
+      block-size: 36px;
+      border-radius: var(--radius-md);
+      background: var(--color-primary-soft);
+      border: 1px solid var(--color-primary);
+      color: var(--color-primary);
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-family: var(--font-heading);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--color-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-block: 3px;
+      padding-inline: var(--space-2);
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-elevated);
+      color: var(--color-on-surface);
+      white-space: nowrap;
+    }
+
+    .badge-warning {
+      background: var(--color-warning-soft);
+      border-color: var(--color-warning);
+      color: var(--color-warning);
+    }
+
+    .badge-success {
+      background: var(--color-success-soft);
+      border-color: var(--color-success);
+      color: var(--color-success);
+    }
+
+    .badge-danger {
+      background: var(--color-danger-soft);
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+    }
+
+    .badge-primary {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    .badge-teal {
+      background: var(--color-surface-sunken);
+      border-color: var(--color-accent-teal);
+      color: var(--color-accent-teal);
+    }
+
+    .badge-wrap {
+      white-space: normal;
+      line-height: 1.25;
+    }
+
+    /* HUD Status Grid */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: var(--space-3);
+    }
+
+    .card {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      display: grid;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .card-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-muted);
+    }
+
+    .card-value {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-on-surface);
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--color-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-block-start: var(--space-1);
+    }
+
+    /* Quick Start Section */
+    .section-panel {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .section-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.55fr) repeat(3, minmax(180px, 1fr));
+      gap: var(--space-2);
+    }
+
+    .quick-chip {
+      justify-content: space-between;
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      min-block-size: 46px;
+      text-align: start;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .quick-chip:hover {
+      background: var(--color-surface-overlay);
+      border-color: var(--color-primary);
+    }
+
+    .chip-main {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    .chip-label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Shell Info Strip */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--space-3);
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding-block: 1px;
+      padding-inline: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: var(--color-surface-sunken);
+      color: var(--color-on-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .status-line {
+      margin: 0;
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border);
+      font-size: 0.84rem;
+      color: var(--color-on-surface);
+    }
+
+    /* Taskbar */
+    .taskbar {
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      block-size: 48px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      border-block-start: 1px solid var(--color-border);
+    }
+
+    .search-btn {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      justify-content: space-between;
+      color: var(--color-muted);
+      background: var(--color-surface-sunken);
+      border-color: var(--color-border-strong);
+      text-align: start;
+      overflow: hidden;
+    }
+
+    .search-btn:hover {
+      color: var(--color-on-surface);
+      background: var(--color-surface-overlay);
+    }
+
+    .search-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shortcut-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding-block: 1px;
+      padding-inline: 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-elevated);
+      color: var(--color-muted);
+      flex: 0 0 auto;
+    }
+
+    #job-badge {
+      min-inline-size: 86px;
+      white-space: nowrap;
+    }
+
+    #theme-toggle {
+      min-inline-size: 36px;
+      padding-inline: var(--space-2);
+    }
+
+    #clock {
+      margin-inline-start: auto;
+      padding-inline: var(--space-2);
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    /* Command Palette Overlay (solid scrim, no glass blur per density=8) */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--scrim);
+      align-items: flex-start;
+      justify-content: center;
+      padding-block: 8vh 64px;
+      padding-inline: var(--space-3);
+    }
+
+    .overlay.open {
+      display: flex;
+    }
+
+    .palette {
+      inline-size: min(720px, 100%);
+      background: var(--color-surface-overlay);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      box-shadow: var(--shadow-overlay);
+      display: grid;
+      gap: var(--space-2);
+      transform-origin: top center;
+      animation: panel-in var(--motion-enter) var(--motion-ease);
+    }
+
+    @keyframes panel-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .palette-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      padding-inline: var(--space-3);
+    }
+
+    .palette-input-wrap:focus-within {
+      border-color: var(--color-focus-ring);
+      box-shadow: 0 0 0 2px var(--color-primary-soft);
+    }
+
+    #palette-input {
+      inline-size: 100%;
+      block-size: 44px;
+      border: 0;
+      background: transparent;
+      color: var(--color-on-surface);
+      font-size: 1rem;
+      min-inline-size: 0;
+    }
+
+    #palette-input:focus-visible {
+      outline: none;
+    }
+
+    #palette-input::placeholder {
+      color: var(--color-muted);
+    }
+
+    .palette-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-inline: var(--space-1);
+      font-size: 0.8rem;
+      color: var(--color-muted);
+    }
+
+    .ok {
+      color: var(--color-success);
+      font-weight: 600;
+    }
+
+    #match-list {
+      display: grid;
+      gap: 4px;
+      max-block-size: min(58vh, 460px);
+      overflow-y: auto;
+      padding-block: 2px;
+    }
+
+    .match {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: var(--color-surface-elevated);
+      cursor: pointer;
+    }
+
+    .match:hover {
+      background: var(--color-primary-soft);
+      border-color: var(--color-border-strong);
+    }
+
+    .match.active {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+    }
+
+    .match-text {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .match-cmd {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--color-on-surface);
+      overflow-wrap: anywhere;
+    }
+
+    .match-desc {
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      overflow-wrap: anywhere;
+    }
+
+    /* Start Menu & Jobs Drawer */
+    .start-menu,
+    #drawer {
+      display: none;
+      position: fixed;
+      inset-block-end: 56px;
+      z-index: 25;
+      background: var(--color-surface-overlay);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-overlay);
+      padding: var(--space-3);
+      overflow-y: auto;
+      max-block-size: min(62vh, 520px);
+      animation: panel-in var(--motion-enter) var(--motion-ease);
+    }
+
+    .start-menu.open,
+    #drawer.open {
+      display: grid;
+      gap: var(--space-3);
+      align-content: start;
+    }
+
+    .start-menu {
+      inset-inline-start: var(--space-3);
+      inline-size: min(420px, calc(100% - 24px));
+    }
+
+    #drawer {
+      inset-inline-end: var(--space-3);
+      inline-size: min(420px, calc(100% - 24px));
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-block-end: var(--space-2);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .panel-header strong {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 0.92rem;
+    }
+
+    #shelf-list,
+    #job-list {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .job,
+    .shelf-item {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-3);
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .item-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+      overflow-wrap: anywhere;
+    }
+
+    .item-meta {
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    /* Sandboxed App Window */
+    #app-window {
+      display: none;
+      position: fixed;
+      inset-inline-start: 28px;
+      inset-block-start: 24px;
+      inline-size: min(980px, calc(100% - 56px));
+      block-size: min(490px, calc(100% - 88px));
+      z-index: 30;
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-window);
+      overflow: hidden;
+    }
+
+    #app-window.open {
+      display: grid;
+      grid-template-rows: 42px 1fr;
+    }
+
+    #app-window.max {
+      inset-inline-start: 0 !important;
+      inset-block-start: 0 !important;
+      inline-size: 100%;
+      block-size: calc(100% - 48px);
+      border-radius: 0;
+      border-inline: 0;
+      border-block-start: 0;
+    }
+
+    #app-window header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      border-block-end: 1px solid var(--color-border);
+      cursor: move;
+      user-select: none;
+    }
+
+    .win-title-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    #app-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #app-frame {
+      inline-size: 100%;
+      block-size: 100%;
+      border: 0;
+      background: var(--color-surface-sunken);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1100px) {
+      .chip-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .desktop {
+        padding-inline: var(--space-3);
+      }
+
+      #app-window {
+        inset-inline-start: 12px;
+        inset-block-start: 12px;
+        inline-size: calc(100% - 24px);
+        block-size: calc(100% - 72px);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .desktop {
+        padding-block: var(--space-3) var(--space-4);
+        padding-inline: var(--space-2);
+      }
+
+      .shortcut-pill {
+        display: none;
+      }
+
+      .taskbar {
+        padding-inline: var(--space-2);
+        gap: 6px;
+      }
+
+      #start-btn .btn-label {
+        display: none;
+      }
+
+      #job-badge {
+        min-inline-size: auto;
+        padding-inline: var(--space-2);
+      }
+
+      .start-menu,
+      #drawer {
+        inset-inline-start: 8px;
+        inset-inline-end: 8px;
+        inline-size: calc(100% - 16px);
+      }
+
+      #app-window {
+        inset-inline-start: 8px;
+        inset-block-start: 8px;
+        inline-size: calc(100% - 16px);
+        block-size: calc(100% - 64px);
+      }
+
+      .hud-grid,
+      .chip-grid,
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (pointer: coarse) {
+      button,
+      .quick-chip,
+      .match {
+        min-block-size: 44px;
+      }
+
+      #theme-toggle,
+      #start-btn,
+      #app-max,
+      #app-close {
+        min-inline-size: 44px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="desktop" aria-label="AetherOS Workspace">
+    <div class="workspace">
+      <header class="ws-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+              <line x1="12" y1="22" x2="12" y2="12"></line>
+              <polyline points="21 7 12 12 3 7"></polyline>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>AetherOS</h1>
+            <p class="brand-sub">Sovereign Local-First Agentic OS Shell · Tactical Obsidian &amp; Daylight Precision</p>
+          </div>
+        </div>
+        <span class="badge badge-success badge-wrap" id="veto-badge">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <polyline points="9 12 11 14 15 10"></polyline>
+          </svg>
+          Design-Preview · Live-Rollout freigegeben
+        </span>
+      </header>
+
+      <section class="hud-grid" aria-label="Systemstatus">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+              Systemmodus
+            </span>
+            <span class="badge badge-primary" id="mode-pill">Preview</span>
+          </div>
+          <p class="card-value mono" id="host-status" aria-live="polite">Modus live (Preview) · Palette bereit</p>
+          <p class="card-meta">Governance: <strong class="mono">deny-by-default</strong> · Offline-Assets only</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              Swarm-Engine
+            </span>
+            <span class="badge badge-teal">Standby</span>
+          </div>
+          <p class="card-value" id="swarm-headline">Lokal-Modell bereit</p>
+          <p class="card-meta" id="swarm-status" aria-live="polite">Swarm im Offline-Preview-Modus · Keine Netzwerkaufrufe</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              Jobs &amp; Apps
+            </span>
+            <span class="badge badge-success mono" id="active-count-badge">1 läuft</span>
+          </div>
+          <p class="card-value mono" id="jobs-summary">3 Jobs · 3 Apps</p>
+          <div class="card-actions">
+            <button type="button" id="card-open-jobs">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              Jobs-Drawer
+            </button>
+            <button type="button" id="card-open-seq" class="btn-primary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              Aether 909+303
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <section class="section-panel" aria-label="Schnellstart">
+        <div class="section-title-row">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            Schnellstart-Chips
+          </h2>
+          <span class="badge">Klick öffnet Sandbox, Palette oder Freigabe-Vorschau</span>
+        </div>
+        <div class="chip-grid">
+          <button type="button" class="quick-chip" data-quick-cmd="4x16 Step-Sequencer 909 + 303" data-quick-type="swarm">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="4" height="18"></rect>
+                <rect x="10" y="8" width="4" height="13"></rect>
+                <rect x="17" y="5" width="4" height="16"></rect>
+              </svg>
+              <span class="chip-label">4x16 Step-Sequencer 909 + 303</span>
+            </span>
+            <span class="badge badge-teal">swarm</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="aether-verify" data-quick-type="local">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span class="chip-label mono">aether-verify</span>
+            </span>
+            <span class="badge badge-primary">local</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="aether-status" data-quick-type="local">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span class="chip-label mono">aether-status</span>
+            </span>
+            <span class="badge badge-primary">local</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="df -h" data-quick-type="governance">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+              </svg>
+              <span class="chip-label mono">df -h</span>
+            </span>
+            <span class="badge badge-warning">governance</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="info-grid" aria-label="Bedienung und Sandbox">
+        <div class="section-panel">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"></path>
+            </svg>
+            Tastatur-Souveränität
+          </h2>
+          <p class="hint">
+            Drücke <span class="kbd">Strg+Shift+P</span> für die Befehlspalette.
+            <span class="kbd">ArrowUp</span>/<span class="kbd">ArrowDown</span> navigiert Optionen,
+            <span class="kbd">Enter</span> startet (IME-sicher), <span class="kbd">Esc</span> schließt
+            immer die oberste Ebene (Palette, Start-Menü, Drawer oder App-Fenster).
+          </p>
+          <p class="status-line mono" id="action-log" aria-live="polite">Bereit · Keine Live-API-Änderungen ausgeführt.</p>
+        </div>
+
+        <div class="section-panel">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Sandbox &amp; Governance
+          </h2>
+          <p class="hint">
+            Artefakte laufen isoliert in einem <span class="mono">iframe sandbox="allow-scripts allow-downloads"</span>
+            mit opaker Herkunft. Systembefehle (<span class="mono">df -h</span>, <span class="mono">free -h</span>)
+            bleiben freigabepflichtig (<span class="mono">governance</span>). Theme-Wechsel synchronisiert per <span class="mono">postMessage</span>.
+          </p>
+          <p class="hint">
+            <span class="mono">variance: 6</span> · <span class="mono">motion: 3</span> · <span class="mono">density: 8</span>
+            (solide Oberflächen ohne Blur, WCAG AA in Dark &amp; Light).
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section id="app-window" role="dialog" aria-modal="false" aria-labelledby="app-title">
+    <header id="app-drag">
+      <div class="win-title-group">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+        </svg>
+        <span id="app-title">Artefakt</span>
+        <span class="badge badge-teal">sandboxed</span>
+      </div>
+      <span class="row-actions">
+        <button type="button" id="app-max" aria-expanded="false" aria-label="Fenster maximieren">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span class="btn-label">Maximieren</span>
+        </button>
+        <button type="button" id="app-close" aria-label="Fenster schließen">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+          <span class="btn-label">Schließen</span>
+        </button>
+      </span>
+    </header>
+    <iframe id="app-frame" sandbox="allow-scripts allow-downloads" title="Aether 909+303 Swarm-Artefakt"></iframe>
+  </section>
+
+  <aside class="start-menu" id="start-menu" aria-label="Start-Menü App-Shelf">
+    <div class="panel-header">
+      <strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        Start · App-Shelf
+      </strong>
+      <button type="button" class="btn-ghost" id="start-close" aria-label="Start-Menü schließen">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="shelf-list"></div>
+  </aside>
+
+  <aside id="drawer" aria-label="Swarm-Jobs">
+    <div class="panel-header">
+      <strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        Swarm-Jobs
+      </strong>
+      <button type="button" class="btn-ghost" id="drawer-close" aria-label="Jobs-Drawer schließen">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="job-list"></div>
+  </aside>
+
+  <footer class="taskbar" aria-label="Taskleiste">
+    <button type="button" id="start-btn" aria-expanded="false" aria-controls="start-menu" aria-label="Start-Menü öffnen">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="14" y="14" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+      </svg>
+      <span class="btn-label">Start</span>
+    </button>
+
+    <button type="button" class="search-btn" id="search-btn" aria-label="Befehlspalette öffnen (Strg+Shift+P)">
+      <span class="chip-main">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span class="search-label">Suchen oder Befehl eingeben</span>
+      </span>
+      <span class="shortcut-pill">Strg+Shift+P</span>
+    </button>
+
+    <button type="button" id="theme-toggle" aria-pressed="false" aria-label="Zum hellen Design wechseln" title="Design umschalten">
+      <svg class="icon" id="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line>
+        <line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+    </button>
+
+    <button type="button" id="job-badge" aria-expanded="false" aria-controls="drawer">Jobs 3</button>
+    <div id="clock" aria-label="Uhrzeit">--:--</div>
+  </footer>
+
+  <div class="overlay" id="overlay">
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Befehlspalette">
+      <div class="palette-input-wrap">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <input
+          id="palette-input"
+          type="text"
+          maxlength="2000"
+          placeholder="4x16 Step-Sequencer 909 + 303"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="match-list"
+          aria-activedescendant=""
+          aria-label="Befehl oder Swarm-Prompt eingeben"
+        />
+      </div>
+      <div class="palette-meta-row">
+        <span id="palette-status" aria-live="polite">Enter startet. Esc schließt.</span>
+        <span id="match-meta" class="mono" aria-live="polite">Match: —</span>
+      </div>
+      <div id="match-list" role="listbox" aria-label="Befehlsvorschläge"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_ENDPOINTS = {
+      session: "/local/desk-session",
+      palette: "/local/palette",
+      palettePreview: "/local/palette/preview",
+      swarm: "/local/swarm",
+      swarmRetry: "/local/swarm/retry/",
+      appsBase: "/desk/apps/"
+    };
+    const LIVE_MODE = new URLSearchParams(window.location.search).get("live") === "1";
+    const POLL_MS = 2000;
+    const THEME_KEY = "aetheros-preview-theme";
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    const DEMO_CATALOG = [
+      {
+        command: "4x16 Step-Sequencer 909 + 303",
+        label: "Aether 909+303 (Sandbox-App öffnen)",
+        match_type: "swarm",
+        action: "swarm",
+        kind: "sequencer"
+      },
+      {
+        command: "aether-verify",
+        label: "Systemprüfung & Runtime-Check (Allowlist)",
+        match_type: "local",
+        action: "launch",
+        kind: "local"
+      },
+      {
+        command: "aether-status",
+        label: "Agenten-, Speicher- & Health-Zusammenfassung",
+        match_type: "local",
+        action: "launch",
+        kind: "local"
+      },
+      {
+        command: "df -h",
+        label: "Dateisystem-Belegung (Freigabe erforderlich)",
+        match_type: "governance",
+        action: "proposal",
+        kind: "governance"
+      },
+      {
+        command: "free -h",
+        label: "RAM-/Swap-Nutzung (Freigabe erforderlich)",
+        match_type: "governance",
+        action: "proposal",
+        kind: "governance"
+      },
+      {
+        command: "lsblk -f",
+        label: "Blockgeräte anzeigen (Freigabe erforderlich)",
+        match_type: "governance",
+        action: "proposal",
+        kind: "governance"
+      }
+    ];
+
+    const DEMO_JOBS = [
+      {
+        id: 42,
+        status: "completed",
+        runtime_sec: 3,
+        prompt: "4x16 Step-Sequencer 909 + 303",
+        slug: "aether-909-303",
+        app_url: "#sequencer-demo"
+      },
+      {
+        id: 41,
+        status: "running",
+        runtime_sec: 8,
+        prompt: "Offline Waveform-Scope Generator",
+        slug: "waveform-scope",
+        app_url: ""
+      },
+      {
+        id: 40,
+        status: "failed",
+        runtime_sec: 2,
+        prompt: "container-image-check (VETO #9 blockiert)",
+        slug: "container-check",
+        app_url: ""
+      }
+    ];
+
+    const DEMO_APPS = [
+      {
+        slug: "aether-909-303",
+        title: "Aether 909+303",
+        description: "4x16 Step-Sequencer · Kick, Hat, 303 A/B · WebAudio <= 0.12",
+        url: "#sequencer-demo",
+        builtin: "sequencer"
+      },
+      {
+        slug: "aether-verify-report",
+        title: "System-Diagnose (Preview)",
+        description: "Read-only Vorschau für aether-verify",
+        url: "#info-verify",
+        builtin: "info"
+      },
+      {
+        slug: "disk-audit-preview",
+        title: "Speicher-Check (Freigabe-Entwurf)",
+        description: "Governance-Vorschau für df -h",
+        url: "#info-df",
+        builtin: "info"
+      }
+    ];
+
+    const state = {
+      token: "",
+      liveConnected: false,
+      theme: "dark",
+      submitting: false,
+      matches: [],
+      matchIndex: 0,
+      lastFocus: null,
+      pollTimer: null,
+      pollInFlight: false,
+      drag: null,
+      previewSeq: 0,
+      previewTimer: null,
+      jobs: DEMO_JOBS.slice(),
+      apps: DEMO_APPS.slice(),
+      appOpenKind: "",
+      appTrigger: null,
+      nextJobId: 43
+    };
+
+    const overlay = document.getElementById("overlay");
+    const input = document.getElementById("palette-input");
+    const statusEl = document.getElementById("palette-status");
+    const matchMeta = document.getElementById("match-meta");
+    const matchList = document.getElementById("match-list");
+    const drawer = document.getElementById("drawer");
+    const startMenu = document.getElementById("start-menu");
+    const appWindow = document.getElementById("app-window");
+    const appFrame = document.getElementById("app-frame");
+    const startBtn = document.getElementById("start-btn");
+    const jobBadge = document.getElementById("job-badge");
+    const appMaxBtn = document.getElementById("app-max");
+    const themeToggle = document.getElementById("theme-toggle");
+    const actionLog = document.getElementById("action-log");
+
+    function createSvgIcon(paths, cls) {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("class", cls || "icon");
+      paths.forEach((def) => {
+        const el = document.createElementNS(SVG_NS, def.tag);
+        Object.keys(def.attrs).forEach((k) => el.setAttribute(k, def.attrs[k]));
+        svg.append(el);
+      });
+      return svg;
+    }
+
+    function setThemeIcon(theme) {
+      const icon = document.getElementById("theme-icon");
+      icon.replaceChildren();
+      const nodes = theme === "dark"
+        ? [
+            { tag: "circle", attrs: { cx: "12", cy: "12", r: "5" } },
+            { tag: "line", attrs: { x1: "12", y1: "1", x2: "12", y2: "3" } },
+            { tag: "line", attrs: { x1: "12", y1: "21", x2: "12", y2: "23" } },
+            { tag: "line", attrs: { x1: "4.22", y1: "4.22", x2: "5.64", y2: "5.64" } },
+            { tag: "line", attrs: { x1: "18.36", y1: "18.36", x2: "19.78", y2: "19.78" } },
+            { tag: "line", attrs: { x1: "1", y1: "12", x2: "3", y2: "12" } },
+            { tag: "line", attrs: { x1: "21", y1: "12", x2: "23", y2: "12" } },
+            { tag: "line", attrs: { x1: "4.22", y1: "19.78", x2: "5.64", y2: "18.36" } },
+            { tag: "line", attrs: { x1: "18.36", y1: "5.64", x2: "19.78", y2: "4.22" } }
+          ]
+        : [
+            { tag: "path", attrs: { d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" } }
+          ];
+      nodes.forEach((def) => {
+        const el = document.createElementNS(SVG_NS, def.tag);
+        Object.keys(def.attrs).forEach((k) => el.setAttribute(k, def.attrs[k]));
+        icon.append(el);
+      });
+    }
+
+    function readSavedTheme() {
+      try {
+        const saved = window.localStorage.getItem(THEME_KEY);
+        if (saved === "dark" || saved === "light") return saved;
+      } catch (_err) {
+        /* localStorage blocked */
+      }
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+        return "light";
+      }
+      return "dark";
+    }
+
+    function applyTheme(theme, persist) {
+      const safe = theme === "light" ? "light" : "dark";
+      state.theme = safe;
+      document.documentElement.dataset.theme = safe;
+      themeToggle.setAttribute("aria-pressed", String(safe === "light"));
+      themeToggle.setAttribute(
+        "aria-label",
+        safe === "light" ? "Zum dunklen Design wechseln" : "Zum hellen Design wechseln"
+      );
+      setThemeIcon(safe);
+      if (persist) {
+        try {
+          window.localStorage.setItem(THEME_KEY, safe);
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+      if (appWindow.classList.contains("open") && appFrame.contentWindow) {
+        try {
+          appFrame.contentWindow.postMessage({ type: "aether-theme", theme: safe }, "*");
+        } catch (_err) {
+          /* opaque origin guard */
+        }
+      }
+    }
+
+    function logAction(text) {
+      actionLog.textContent = text;
+    }
+
+    function setStatus(text, ok) {
+      statusEl.textContent = text;
+      statusEl.className = ok ? "ok" : "";
+    }
+
+    function syncExpanded() {
+      const palOpen = overlay.classList.contains("open");
+      const startOpen = startMenu.classList.contains("open");
+      const drawerOpen = drawer.classList.contains("open");
+      const isMax = appWindow.classList.contains("max");
+      input.setAttribute("aria-expanded", String(palOpen));
+      startBtn.setAttribute("aria-expanded", String(startOpen));
+      jobBadge.setAttribute("aria-expanded", String(drawerOpen));
+      appMaxBtn.setAttribute("aria-expanded", String(isMax));
+    }
+
+    function badgeClassForType(matchType) {
+      if (matchType === "local") return "badge badge-primary";
+      if (matchType === "governance") return "badge badge-warning";
+      return "badge badge-teal";
+    }
+
+    function badgeClassForStatus(status) {
+      if (status === "completed") return "badge badge-success";
+      if (status === "running" || status === "queued") return "badge badge-primary";
+      return "badge badge-danger";
+    }
+
+    function buildSequencerDoc(theme) {
+      const initTheme = theme === "light" ? "light" : "dark";
+      const endScript = "<" + "/script>";
+      return [
+        "<!doctype html>",
+        "<html lang=\"de\" data-theme=\"" + initTheme + "\">",
+        "<head>",
+        "<meta charset=\"utf-8\" />",
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\" />",
+        "<title>Aether 909+303</title>",
+        "<style>",
+        ":root,[data-theme=\"dark\"]{color-scheme:dark;--bg:#0b1016;--sunken:#070b10;--panel:#121922;--over:#18222e;--ink:#e8eff7;--muted:#96a8bc;--line:#2b3948;--line-hi:#647c96;--ring:#7dd3fc;--kick:#38bdf8;--on-kick:#06131e;--hat:#fbbf24;--on-hat:#1f1402;--a303:#4ade80;--on-a303:#052010;--b303:#2dd4bf;--on-b303:#06131e;--danger:#f87171;--danger-soft:#331417;--font:\"Segoe UI\",\"Noto Sans\",system-ui,sans-serif;--mono:\"Cascadia Mono\",\"DejaVu Sans Mono\",ui-monospace,monospace;}",
+        "[data-theme=\"light\"]{color-scheme:light;--bg:#f3f6fa;--sunken:#e7edf4;--panel:#ffffff;--over:#e7edf4;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--line-hi:#64748b;--ring:#0284c7;--kick:#0369a1;--on-kick:#ffffff;--hat:#92400e;--on-hat:#ffffff;--a303:#166534;--on-a303:#ffffff;--b303:#0f766e;--on-b303:#ffffff;--danger:#b91c1c;--danger-soft:#fee2e2;}",
+        "*{box-sizing:border-box;}",
+        "body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px;line-height:1.4;}",
+        ".wrap{max-inline-size:960px;margin-inline:auto;display:grid;gap:12px;}",
+        ".top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-block-end:10px;border-block-end:1px solid var(--line);}",
+        "h1{margin:0;font-size:1.1rem;font-weight:700;}",
+        ".sub{margin:2px 0 0;color:var(--muted);font-size:0.8rem;}",
+        ".readout{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-variant-numeric:tabular-nums;}",
+        ".pill{padding:3px 8px;border-radius:4px;background:var(--panel);border:1px solid var(--line);font-size:0.78rem;font-weight:600;}",
+        ".controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;}",
+        "button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-block-size:34px;padding:0 12px;background:var(--over);color:var(--ink);border:1px solid var(--line-hi);border-radius:4px;font:inherit;font-weight:600;cursor:pointer;}",
+        "button:hover{border-color:var(--kick);}",
+        "button:focus-visible,input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;}",
+        ".btn-play{background:var(--kick);color:var(--on-kick);border-color:var(--kick);}",
+        ".btn-danger{color:var(--danger);border-color:var(--danger);background:var(--panel);}",
+        ".btn-danger:hover{background:var(--danger-soft);}",
+        ".btn-preset.active{background:var(--kick);color:var(--on-kick);border-color:var(--kick);}",
+        ".sep{inline-size:1px;block-size:22px;background:var(--line);margin-inline:2px;}",
+        ".bpm-box{display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;font-family:var(--mono);font-variant-numeric:tabular-nums;}",
+        ".bpm-box input{inline-size:120px;accent-color:var(--kick);}",
+        ".icon{inline-size:15px;block-size:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}",
+        ".matrix-scroll{overflow-x:auto;padding-block-end:6px;}",
+        ".matrix{display:grid;gap:8px;min-inline-size:660px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;}",
+        ".row{display:flex;align-items:center;gap:8px;}",
+        ".track-head{inline-size:108px;flex:0 0 108px;display:flex;align-items:center;justify-content:space-between;gap:6px;}",
+        ".track-name{font-weight:700;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px;}",
+        ".dot{inline-size:8px;block-size:8px;border-radius:2px;flex:0 0 auto;}",
+        ".mute{min-block-size:26px;padding:0 7px;font-size:0.72rem;border-color:var(--line-hi);background:var(--sunken);}",
+        ".mute[aria-pressed=\"true\"]{background:var(--danger-soft);border-color:var(--danger);color:var(--danger);}",
+        ".bars{display:flex;gap:12px;}",
+        ".bar{display:flex;gap:4px;}",
+        ".num-cell{inline-size:32px;text-align:center;font-family:var(--mono);font-size:0.7rem;color:var(--muted);}",
+        ".num-cell.downbeat{color:var(--ink);font-weight:700;}",
+        "button.step{inline-size:32px;block-size:38px;padding:0;background:var(--sunken);border:1px solid var(--line-hi);border-radius:4px;}",
+        "button.step.on[data-t=\"0\"]{background:var(--kick);border-color:var(--kick);color:var(--on-kick);}",
+        "button.step.on[data-t=\"1\"]{background:var(--hat);border-color:var(--hat);color:var(--on-hat);}",
+        "button.step.on[data-t=\"2\"]{background:var(--a303);border-color:var(--a303);color:var(--on-a303);}",
+        "button.step.on[data-t=\"3\"]{background:var(--b303);border-color:var(--b303);color:var(--on-b303);}",
+        "button.step.play{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 1px var(--ink);}",
+        ".row.muted button.step.on{opacity:0.35;}",
+        ".foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--muted);font-size:0.78rem;}",
+        "@media (pointer:coarse){button.step,.num-cell{inline-size:44px;}button.step{block-size:44px;}button{min-block-size:44px;}.matrix{min-inline-size:890px;}}",
+        "@media (max-width:640px){body{padding:10px;}.bpm-box{margin-inline-start:0;}}",
+        "</style>",
+        "</head>",
+        "<body>",
+        "<div class=\"wrap\">",
+        "<div class=\"top\"><div><h1>Aether 909+303 · 4×16</h1><p class=\"sub\">Offline Step-Sequencer · Sandboxed · WebAudio Master-Limit &lt;= 0.12</p></div>",
+        "<div class=\"readout\"><span class=\"pill\" id=\"step-readout\">Step 01 / 16</span><span class=\"pill\" id=\"audio-readout\">Gain 0.12</span></div></div>",
+        "<div class=\"controls\">",
+        "<button type=\"button\" class=\"btn-play\" id=\"play\" aria-pressed=\"false\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polygon points=\"5 3 19 12 5 21 5 3\"></polygon></svg>Play</button>",
+        "<button type=\"button\" id=\"stop\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\"></rect></svg>Stop</button>",
+        "<button type=\"button\" class=\"btn-danger\" id=\"clear\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"3 6 5 6 21 6\"></polyline><path d=\"M19 6l-1 14H6L5 6\"></path></svg>Clear</button>",
+        "<button type=\"button\" id=\"export-json\">JSON</button>",
+        "<span class=\"sep\" aria-hidden=\"true\"></span>",
+        "<button type=\"button\" class=\"btn-preset active\" data-preset=\"tekno\">Tekno 909</button>",
+        "<button type=\"button\" class=\"btn-preset\" data-preset=\"acid\">Acid 303</button>",
+        "<button type=\"button\" class=\"btn-preset\" data-preset=\"break\">Break</button>",
+        "<label class=\"bpm-box\" for=\"bpm\"><span>BPM</span><input id=\"bpm\" type=\"range\" min=\"90\" max=\"165\" value=\"132\" /><span id=\"bpm-val\">132</span></label>",
+        "</div>",
+        "<div class=\"matrix-scroll\"><div class=\"matrix\" id=\"grid\" role=\"group\" aria-label=\"4 mal 16 Step-Matrix\"></div></div>",
+        "<div class=\"foot\"><span>4×4 Taktgruppierung · In-Place-DOM-Updates (Fokus bleibt erhalten)</span><span id=\"status\" aria-live=\"polite\">Bereit.</span></div>",
+        "</div>",
+        "<script>",
+        "const TRACKS=[{name:\"Kick\",color:\"var(--kick)\"},{name:\"Hat\",color:\"var(--hat)\"},{name:\"303 A\",color:\"var(--a303)\"},{name:\"303 B\",color:\"var(--b303)\"}];",
+        "const STEPS=16;",
+        "const PRESETS={",
+        "tekno:{bpm:132,rows:[[0,4,8,12],[2,6,10,14],[0,3,6,11,14],[8,10,15]]},",
+        "acid:{bpm:138,rows:[[0,4,8,12,15],[2,6,7,10,14],[0,2,3,7,9,11,14],[4,5,12,13]]},",
+        "break:{bpm:126,rows:[[0,6,10],[0,2,4,6,8,10,12,14,15],[3,11],[7,13]]}",
+        "};",
+        "const state=TRACKS.map(()=>Array(STEPS).fill(false));",
+        "const muted=TRACKS.map(()=>false);",
+        "const btns=TRACKS.map(()=>[]);",
+        "const rowsEl=[];",
+        "let timer=null,cursor=0,lastCursor=-1,bpm=132,audio=null,master=null;",
+        "const grid=document.getElementById(\"grid\");",
+        "const playBtn=document.getElementById(\"play\");",
+        "const stepReadout=document.getElementById(\"step-readout\");",
+        "const status=document.getElementById(\"status\");",
+        "const bpmInput=document.getElementById(\"bpm\");",
+        "const bpmVal=document.getElementById(\"bpm-val\");",
+        "function ensureAudio(){",
+        "  if(!audio){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio=new Ctx();master=audio.createGain();master.gain.value=0.12;master.connect(audio.destination);}",
+        "  if(audio.state===\"suspended\")audio.resume().catch(()=>{});",
+        "  return audio;",
+        "}",
+        "function voice(freq,endFreq,dur,type,level){",
+        "  const ctx=ensureAudio();if(!ctx||!master)return;",
+        "  const now=ctx.currentTime;",
+        "  const osc=ctx.createOscillator();",
+        "  const g=ctx.createGain();",
+        "  osc.type=type;osc.frequency.setValueAtTime(freq,now);",
+        "  if(endFreq)osc.frequency.exponentialRampToValueAtTime(endFreq,now+dur);",
+        "  g.gain.setValueAtTime(0.0001,now);",
+        "  g.gain.linearRampToValueAtTime(Math.min(level,1),now+0.004);",
+        "  g.gain.exponentialRampToValueAtTime(0.0001,now+dur);",
+        "  osc.connect(g);g.connect(master);osc.start(now);osc.stop(now+dur+0.02);",
+        "}",
+        "function buildGrid(){",
+        "  grid.replaceChildren();",
+        "  const head=document.createElement(\"div\");head.className=\"row\";",
+        "  const spacer=document.createElement(\"div\");spacer.className=\"track-head\";spacer.textContent=\"Spur / Mute\";head.append(spacer);",
+        "  const hBars=document.createElement(\"div\");hBars.className=\"bars\";",
+        "  for(let b=0;b<4;b+=1){const bar=document.createElement(\"div\");bar.className=\"bar\";",
+        "    for(let i=0;i<4;i+=1){const s=b*4+i;const nc=document.createElement(\"div\");nc.className=\"num-cell\"+(i===0?\" downbeat\":\"\");nc.textContent=String(s+1);bar.append(nc);}",
+        "    hBars.append(bar);}",
+        "  head.append(hBars);grid.append(head);",
+        "  TRACKS.forEach((tr,t)=>{",
+        "    const row=document.createElement(\"div\");row.className=\"row\";rowsEl[t]=row;",
+        "    const th=document.createElement(\"div\");th.className=\"track-head\";",
+        "    const name=document.createElement(\"span\");name.className=\"track-name\";",
+        "    const dot=document.createElement(\"span\");dot.className=\"dot\";dot.style.background=tr.color;",
+        "    const tx=document.createElement(\"span\");tx.textContent=tr.name;name.append(dot,tx);",
+        "    const mBtn=document.createElement(\"button\");mBtn.type=\"button\";mBtn.className=\"mute\";mBtn.textContent=\"M\";",
+        "    mBtn.setAttribute(\"aria-pressed\",\"false\");mBtn.setAttribute(\"aria-label\",tr.name+\" stummschalten\");",
+        "    mBtn.addEventListener(\"click\",()=>{muted[t]=!muted[t];mBtn.setAttribute(\"aria-pressed\",String(muted[t]));row.classList.toggle(\"muted\",muted[t]);status.textContent=tr.name+(muted[t]?\" stumm\":\" aktiv\");});",
+        "    th.append(name,mBtn);row.append(th);",
+        "    const bars=document.createElement(\"div\");bars.className=\"bars\";",
+        "    for(let b=0;b<4;b+=1){const bar=document.createElement(\"div\");bar.className=\"bar\";",
+        "      for(let i=0;i<4;i+=1){const s=b*4+i;",
+        "        const btn=document.createElement(\"button\");btn.type=\"button\";btn.className=\"step\";btn.dataset.t=String(t);",
+        "        btn.setAttribute(\"aria-pressed\",\"false\");",
+        "        btn.setAttribute(\"aria-label\",tr.name+\" Step \"+(s+1)+\" (Takt \"+(b+1)+\".\"+(i+1)+\")\");",
+        "        btn.addEventListener(\"click\",()=>{state[t][s]=!state[t][s];syncStep(t,s);});",
+        "        btns[t][s]=btn;bar.append(btn);}",
+        "      bars.append(bar);}",
+        "    row.append(bars);grid.append(row);",
+        "  });",
+        "}",
+        "function syncStep(t,s){const b=btns[t][s];const on=state[t][s];b.classList.toggle(\"on\",on);b.setAttribute(\"aria-pressed\",String(on));}",
+        "function syncAll(){for(let t=0;t<TRACKS.length;t+=1){for(let s=0;s<STEPS;s+=1)syncStep(t,s);}}",
+        "function markPlayhead(idx){",
+        "  if(lastCursor>=0){for(let t=0;t<TRACKS.length;t+=1)btns[t][lastCursor].classList.remove(\"play\");}",
+        "  if(idx>=0){for(let t=0;t<TRACKS.length;t+=1)btns[t][idx].classList.add(\"play\");stepReadout.textContent=\"Step \"+String(idx+1).padStart(2,\"0\")+\" / 16\";}",
+        "  else{stepReadout.textContent=\"Step 01 / 16\";}",
+        "  lastCursor=idx;",
+        "}",
+        "function loadPreset(name){",
+        "  const p=PRESETS[name];if(!p)return;",
+        "  for(let t=0;t<TRACKS.length;t+=1){state[t].fill(false);(p.rows[t]||[]).forEach((idx)=>{state[t][idx]=true;});}",
+        "  bpm=p.bpm;bpmInput.value=String(bpm);bpmVal.textContent=String(bpm);",
+        "  document.querySelectorAll(\".btn-preset\").forEach((el)=>{el.classList.toggle(\"active\",el.dataset.preset===name);});",
+        "  syncAll();if(timer){stopTimer();startTimer();}status.textContent=\"Preset geladen: \"+name+\" (\"+bpm+\" BPM)\";",
+        "}",
+        "function tick(){",
+        "  if(document.hidden){stopAll();return;}",
+        "  const s=cursor;",
+        "  if(!muted[0]&&state[0][s])voice(125,42,0.14,\"sine\",0.95);",
+        "  if(!muted[1]&&state[1][s])voice(920,420,0.035,\"square\",0.22);",
+        "  if(!muted[2]&&state[2][s])voice(110+(s%4)*18,98,0.16,\"sawtooth\",0.45);",
+        "  if(!muted[3]&&state[3][s])voice(164+(s%3)*24,146,0.14,\"sawtooth\",0.38);",
+        "  markPlayhead(s);cursor=(s+1)%STEPS;",
+        "}",
+        "function startTimer(){const ms=Math.max(85,Math.round((60000/bpm)/4));timer=setInterval(tick,ms);}",
+        "function stopTimer(){if(timer){clearInterval(timer);timer=null;}}",
+        "function stopAll(){stopTimer();cursor=0;markPlayhead(-1);playBtn.setAttribute(\"aria-pressed\",\"false\");status.textContent=\"Gestoppt.\";}",
+        "playBtn.addEventListener(\"click\",()=>{ensureAudio();if(timer)return;playBtn.setAttribute(\"aria-pressed\",\"true\");status.textContent=\"Läuft · \"+bpm+\" BPM\";tick();startTimer();});",
+        "document.getElementById(\"stop\").addEventListener(\"click\",stopAll);",
+        "document.getElementById(\"clear\").addEventListener(\"click\",()=>{TRACKS.forEach((_,t)=>state[t].fill(false));syncAll();status.textContent=\"Pattern geleert.\";});",
+        "document.getElementById(\"export-json\").addEventListener(\"click\",()=>{const data=JSON.stringify({name:\"Aether 909+303\",bpm:bpm,pattern:state},null,2);const blob=new Blob([data],{type:\"application/json\"});const a=document.createElement(\"a\");a.href=URL.createObjectURL(blob);a.download=\"aether-909-303.json\";a.click();URL.revokeObjectURL(a.href);status.textContent=\"Pattern exportiert.\";});",
+        "bpmInput.addEventListener(\"input\",()=>{bpm=Number(bpmInput.value);bpmVal.textContent=String(bpm);if(timer){stopTimer();startTimer();}});",
+        "document.querySelectorAll(\".btn-preset\").forEach((el)=>{el.addEventListener(\"click\",()=>loadPreset(el.dataset.preset));});",
+        "document.addEventListener(\"visibilitychange\",()=>{if(document.hidden&&timer)stopAll();});",
+        "window.addEventListener(\"message\",(ev)=>{if(ev.data&&ev.data.type===\"aether-theme\"&&(ev.data.theme===\"light\"||ev.data.theme===\"dark\")){document.documentElement.dataset.theme=ev.data.theme;}});",
+        "buildGrid();loadPreset(\"tekno\");",
+        endScript,
+        "</body></html>"
+      ].join("\n");
+    }
+
+    function buildInfoDoc(title, lines, theme) {
+      const initTheme = theme === "light" ? "light" : "dark";
+      const items = lines.map((l) => "<li>" + l + "</li>").join("");
+      const endScript = "<" + "/script>";
+      return [
+        "<!doctype html><html lang=\"de\" data-theme=\"" + initTheme + "\"><head><meta charset=\"utf-8\" />",
+        "<style>",
+        ":root,[data-theme=\"dark\"]{color-scheme:dark;--bg:#0b1016;--panel:#121922;--ink:#e8eff7;--muted:#96a8bc;--line:#2b3948;--accent:#38bdf8;}",
+        "[data-theme=\"light\"]{color-scheme:light;--bg:#f3f6fa;--panel:#ffffff;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--accent:#0369a1;}",
+        "body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font-family:\"Segoe UI\",system-ui,sans-serif;line-height:1.5;}",
+        ".box{max-inline-size:680px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;}",
+        "h1{margin:0 0 8px;font-size:1.1rem;color:var(--accent);}",
+        "p{margin:0 0 12px;color:var(--muted);font-size:0.88rem;}",
+        "ul{margin:0;padding-inline-start:20px;display:grid;gap:6px;font-family:ui-monospace,monospace;font-size:0.85rem;}",
+        "</style></head><body><div class=\"box\"><h1>" + title + "</h1>",
+        "<p>Nicht-destruktive Vorschau innerhalb der Sandbox. Es wurden keine Host-Befehle ausgeführt.</p>",
+        "<ul>" + items + "</ul></div>",
+        "<script>window.addEventListener(\"message\",(ev)=>{if(ev.data&&ev.data.type===\"aether-theme\"&&(ev.data.theme===\"light\"||ev.data.theme===\"dark\")){document.documentElement.dataset.theme=ev.data.theme;}});",
+        endScript,
+        "</body></html>"
+      ].join("");
+    }
+
+    function openApp(url, title, opts) {
+      const options = opts || {};
+      state.appTrigger = options.trigger || document.activeElement;
+      document.getElementById("app-title").textContent = title || "Artefakt";
+      startMenu.classList.remove("open");
+      if (options.srcdoc) {
+        appFrame.removeAttribute("src");
+        appFrame.srcdoc = options.srcdoc;
+        state.appOpenKind = options.kind || "srcdoc";
+      } else {
+        appFrame.removeAttribute("srcdoc");
+        appFrame.src = url;
+        state.appOpenKind = "url";
+      }
+      appWindow.classList.add("open");
+      if (options.max) appWindow.classList.add("max");
+      syncExpanded();
+      appMaxBtn.focus();
+      logAction("Sandbox-Fenster geöffnet: " + (title || "Artefakt"));
+    }
+
+    function openSequencer(trigger) {
+      openApp("#sequencer-demo", "Aether 909+303", {
+        srcdoc: buildSequencerDoc(state.theme),
+        kind: "sequencer",
+        trigger: trigger || document.activeElement
+      });
+    }
+
+    function closeApp() {
+      appWindow.classList.remove("open");
+      appWindow.classList.remove("max");
+      appFrame.removeAttribute("srcdoc");
+      appFrame.src = "about:blank";
+      state.appOpenKind = "";
+      syncExpanded();
+      const target = state.appTrigger;
+      state.appTrigger = null;
+      if (target && typeof target.focus === "function") target.focus();
+      else document.getElementById("search-btn").focus();
+    }
+
+    function openPalette(prefill) {
+      if (!overlay.classList.contains("open")) {
+        state.lastFocus = document.activeElement;
+      }
+      startMenu.classList.remove("open");
+      drawer.classList.remove("open");
+      overlay.classList.add("open");
+      input.value = typeof prefill === "string" ? prefill : "";
+      setStatus("Enter startet. Esc schließt.", false);
+      state.matchIndex = 0;
+      syncExpanded();
+      input.focus();
+      previewMatches(input.value);
+    }
+
+    function closePalette() {
+      overlay.classList.remove("open");
+      input.setAttribute("aria-activedescendant", "");
+      syncExpanded();
+      const target = state.lastFocus;
+      state.lastFocus = null;
+      if (target && typeof target.focus === "function") target.focus();
+      else document.getElementById("search-btn").focus();
+    }
+
+    function closeStartMenu(restoreFocus) {
+      startMenu.classList.remove("open");
+      syncExpanded();
+      if (restoreFocus) startBtn.focus();
+    }
+
+    function closeDrawer(restoreFocus) {
+      drawer.classList.remove("open");
+      syncExpanded();
+      if (restoreFocus) jobBadge.focus();
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          throw new Error("Zeitüberschreitung. Swarm antwortet nicht.");
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function getJson(url) {
+      const res = await fetchWithTimeout(url, {}, 3500);
+      if (!res.ok) throw new Error(url + " HTTP " + res.status);
+      return res.json();
+    }
+
+    async function postJson(url, body) {
+      const res = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + state.token
+        },
+        body: JSON.stringify(body || {})
+      }, 50000);
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
+      return payload;
+    }
+
+    async function deleteJson(url) {
+      const res = await fetchWithTimeout(url, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + state.token }
+      }, 3500);
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
+      return payload;
+    }
+
+    function localPreviewFor(text) {
+      const q = String(text || "").trim().toLowerCase();
+      if (!q) {
+        return {
+          match_type: "ready",
+          label: DEMO_CATALOG.length + " Vorschläge",
+          matches: DEMO_CATALOG.slice()
+        };
+      }
+      const hits = DEMO_CATALOG.filter((item) => {
+        return item.command.toLowerCase().includes(q) ||
+               item.label.toLowerCase().includes(q) ||
+               item.match_type.toLowerCase().includes(q);
+      });
+      if (hits.length) {
+        return {
+          match_type: hits[0].match_type,
+          command: hits[0].command,
+          matches: hits
+        };
+      }
+      return {
+        match_type: "swarm",
+        command: text.trim(),
+        matches: [
+          {
+            command: text.trim(),
+            label: "Als neuen Swarm-Job einreihen (Preview-Simulation)",
+            match_type: "swarm",
+            action: "swarm",
+            kind: "custom"
+          }
+        ]
+      };
+    }
+
+    function renderMatches(matches) {
+      state.matches = matches || [];
+      if (state.matchIndex >= state.matches.length) state.matchIndex = 0;
+      if (state.matchIndex < 0) state.matchIndex = 0;
+      matchList.replaceChildren();
+      let activeId = "";
+      state.matches.forEach((match, index) => {
+        const isActive = index === state.matchIndex;
+        const row = document.createElement("div");
+        row.className = "match" + (isActive ? " active" : "");
+        row.id = "match-opt-" + index;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(isActive));
+        if (isActive) activeId = row.id;
+
+        const textWrap = document.createElement("div");
+        textWrap.className = "match-text";
+        const cmd = document.createElement("span");
+        cmd.className = "match-cmd";
+        cmd.textContent = match.command || match.label || "";
+        const desc = document.createElement("span");
+        desc.className = "match-desc";
+        desc.textContent = match.label || match.command || "";
+        textWrap.append(cmd, desc);
+
+        const typeBadge = document.createElement("span");
+        typeBadge.className = badgeClassForType(match.match_type || "local");
+        typeBadge.textContent = match.match_type || "local";
+
+        row.append(textWrap, typeBadge);
+        row.addEventListener("mouseenter", () => {
+          state.matchIndex = index;
+          updateActiveOption();
+        });
+        row.addEventListener("click", () => {
+          state.matchIndex = index;
+          submitPalette(match.command || match.label || "");
+        });
+        matchList.append(row);
+      });
+      input.setAttribute("aria-activedescendant", activeId);
+    }
+
+    function updateActiveOption() {
+      const options = matchList.querySelectorAll("[role='option']");
+      let activeId = "";
+      options.forEach((el, idx) => {
+        const active = idx === state.matchIndex;
+        el.classList.toggle("active", active);
+        el.setAttribute("aria-selected", String(active));
+        if (active) {
+          activeId = el.id;
+          if (typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ block: "nearest" });
+          }
+        }
+      });
+      input.setAttribute("aria-activedescendant", activeId);
+    }
+
+    function schedulePreview(text) {
+      if (state.previewTimer) clearTimeout(state.previewTimer);
+      state.previewTimer = setTimeout(() => { previewMatches(text); }, 100);
+    }
+
+    async function previewMatches(text) {
+      const seq = ++state.previewSeq;
+      if (!state.liveConnected) {
+        const local = localPreviewFor(text);
+        matchMeta.textContent =
+          "Match: " + local.match_type + " · " + (local.command || local.label || "—");
+        renderMatches(local.matches);
+        return;
+      }
+      try {
+        const preview = await getJson(API_ENDPOINTS.palettePreview + "?text=" + encodeURIComponent(text));
+        if (seq !== state.previewSeq) return;
+        matchMeta.textContent =
+          "Match: " + (preview.match_type || preview.action || "—") +
+          " · " + (preview.command || preview.label || preview.message || "—");
+        renderMatches(preview.matches || []);
+      } catch (err) {
+        if (seq !== state.previewSeq) return;
+        const fallback = localPreviewFor(text);
+        matchMeta.textContent = "Preview-Fallback · " + fallback.match_type;
+        renderMatches(fallback.matches);
+      }
+    }
+
+    function updateSummaryCards() {
+      const running = state.jobs.filter((j) => j.status === "queued" || j.status === "running").length;
+      jobBadge.textContent = "Jobs " + state.jobs.length;
+      document.getElementById("active-count-badge").textContent = running + " läuft";
+      document.getElementById("jobs-summary").textContent =
+        state.jobs.length + " Jobs · " + state.apps.length + " Apps";
+    }
+
+    function renderJobs(jobs) {
+      state.jobs = jobs || [];
+      const list = document.getElementById("job-list");
+      list.replaceChildren();
+      updateSummaryCards();
+      if (!state.jobs.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "Keine Swarm-Jobs vorhanden.";
+        list.append(empty);
+        return;
+      }
+      state.jobs.forEach((job) => {
+        const row = document.createElement("div");
+        row.className = "job";
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+        const title = document.createElement("span");
+        title.className = "item-title";
+        title.textContent = "#" + job.id + " · " + (job.prompt || job.name || "Job");
+        const stBadge = document.createElement("span");
+        stBadge.className = badgeClassForStatus(job.status);
+        stBadge.textContent = job.status;
+        top.append(title, stBadge);
+
+        const meta = document.createElement("div");
+        meta.className = "item-meta";
+        meta.textContent = "Laufzeit: " + (job.runtime_sec || 0) + "s · Slug: " + (job.slug || "—");
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+        if (job.status === "completed" && job.app_url) {
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "btn-primary";
+          openBtn.textContent = "Öffnen";
+          openBtn.addEventListener("click", () => {
+            if (job.app_url === "#sequencer-demo") {
+              openSequencer(openBtn);
+            } else {
+              openApp(job.app_url, job.prompt || job.name, { trigger: openBtn });
+            }
+          });
+          actions.append(openBtn);
+        }
+        if (job.status === "failed" || job.status === "completed") {
+          const retryBtn = document.createElement("button");
+          retryBtn.type = "button";
+          retryBtn.textContent = "Retry";
+          retryBtn.addEventListener("click", async () => {
+            if (!state.liveConnected) {
+              job.status = "completed";
+              job.runtime_sec = 2;
+              if (!job.app_url) job.app_url = "#info-retry";
+              renderJobs(state.jobs);
+              logAction("Preview-Retry abgeschlossen: Job #" + job.id);
+              return;
+            }
+            try {
+              const result = await postJson(API_ENDPOINTS.swarmRetry + encodeURIComponent(job.id), {});
+              await refreshDesk();
+              if (result.app_url) openApp(result.app_url, result.slug || job.prompt);
+            } catch (err) {
+              document.getElementById("swarm-status").textContent = String(err.message || err);
+            }
+          });
+          actions.append(retryBtn);
+        }
+        row.append(top, meta, actions);
+        list.append(row);
+      });
+    }
+
+    function openBuiltinApp(app, trigger) {
+      if (app.builtin === "sequencer") {
+        openSequencer(trigger);
+        return;
+      }
+      if (app.url === "#info-verify") {
+        openApp("", "aether-verify (Preview)", {
+          srcdoc: buildInfoDoc("aether-verify · Preview-Ausgabe", [
+            "mode=live (Preview-Sandbox)",
+            "vector_backend=sqlite",
+            "governance=deny-by-default",
+            "veto_gate=ACTIVE (#9 — live edits locked)"
+          ], state.theme),
+          trigger: trigger
+        });
+        return;
+      }
+      openApp("", "df -h · Freigabe-Entwurf", {
+        srcdoc: buildInfoDoc("Governance-Freigabe erforderlich", [
+          "command: df -h",
+          "match_type: governance",
+          "status: Wartet auf menschliche Bestätigung",
+          "note: Preview führt keine Systembefehle aus"
+        ], state.theme),
+        trigger: trigger
+      });
+    }
+
+    function renderShelf(apps) {
+      state.apps = apps || [];
+      const list = document.getElementById("shelf-list");
+      list.replaceChildren();
+      updateSummaryCards();
+      if (!state.apps.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "Noch keine Apps. Swarm erzeugt sie hier.";
+        list.append(empty);
+        return;
+      }
+      state.apps.forEach((app) => {
+        const row = document.createElement("div");
+        row.className = "shelf-item";
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+        const label = document.createElement("span");
+        label.className = "item-title";
+        label.textContent = app.title || app.slug;
+        const tag = document.createElement("span");
+        tag.className = "badge badge-teal";
+        tag.textContent = app.builtin === "sequencer" ? "Audio" : "Tool";
+        top.append(label, tag);
+
+        const desc = document.createElement("div");
+        desc.className = "item-meta";
+        desc.textContent = app.description || app.slug;
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "btn-primary";
+        openBtn.textContent = "Öffnen";
+        openBtn.addEventListener("click", () => {
+          if (app.builtin) openBuiltinApp(app, openBtn);
+          else openApp(app.url, app.title || app.slug, { trigger: openBtn });
+        });
+
+        const exportBtn = document.createElement("button");
+        exportBtn.type = "button";
+        exportBtn.textContent = "HTML exportieren";
+        exportBtn.addEventListener("click", async () => {
+          if (!state.liveConnected) {
+            const htmlDoc = app.builtin === "sequencer"
+              ? buildSequencerDoc(state.theme)
+              : buildInfoDoc(app.title || app.slug, [app.description || app.slug], state.theme);
+            const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = app.slug + ".html";
+            link.click();
+            URL.revokeObjectURL(link.href);
+            logAction("Offline HTML-Export erstellt: " + app.slug + ".html");
+            return;
+          }
+          try {
+            const res = await fetchWithTimeout(
+              API_ENDPOINTS.appsBase + encodeURIComponent(app.slug) + "/export",
+              {},
+              4000
+            );
+            if (!res.ok) throw new Error("Export HTTP " + res.status);
+            const blob = await res.blob();
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = app.slug + ".html";
+            link.click();
+            URL.revokeObjectURL(link.href);
+          } catch (err) {
+            document.getElementById("swarm-status").textContent = String(err.message || err);
+          }
+        });
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn-danger";
+        removeBtn.textContent = "Entfernen";
+        removeBtn.addEventListener("click", async () => {
+          if (!state.liveConnected) {
+            state.apps = state.apps.filter((item) => item.slug !== app.slug);
+            renderShelf(state.apps);
+            logAction("Aus Preview-Shelf entfernt: " + app.slug);
+            return;
+          }
+          try {
+            await deleteJson(API_ENDPOINTS.appsBase + encodeURIComponent(app.slug));
+            await refreshDesk();
+          } catch (err) {
+            document.getElementById("swarm-status").textContent = String(err.message || err);
+          }
+        });
+
+        actions.append(openBtn, exportBtn, removeBtn);
+        row.append(top, desc, actions);
+        list.append(row);
+      });
+    }
+
+    function activeJobs(jobs) {
+      return (jobs || []).filter((job) => job.status === "queued" || job.status === "running").length;
+    }
+
+    function stopPoll() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+    }
+
+    function startPoll() {
+      if (!state.liveConnected || state.pollTimer) return;
+      state.pollTimer = setInterval(() => { refreshDesk(); }, POLL_MS);
+    }
+
+    async function refreshDesk() {
+      if (document.hidden || state.pollInFlight) return;
+      if (!state.liveConnected) {
+        renderJobs(state.jobs);
+        renderShelf(state.apps);
+        return;
+      }
+      state.pollInFlight = true;
+      try {
+        const swarm = await getJson(API_ENDPOINTS.swarm);
+        document.getElementById("swarm-status").textContent = swarm.message || "Swarm bereit";
+        renderJobs(swarm.jobs || []);
+        renderShelf(swarm.apps || []);
+        if (activeJobs(swarm.jobs) > 0) startPoll();
+        else stopPoll();
+      } catch (err) {
+        document.getElementById("swarm-status").textContent =
+          "Swarm nicht erreichbar. " + String(err.message || err);
+        stopPoll();
+      } finally {
+        state.pollInFlight = false;
+      }
+    }
+
+    async function boot() {
+      renderJobs(state.jobs);
+      renderShelf(state.apps);
+      if (!LIVE_MODE || window.location.protocol === "file:") {
+        document.getElementById("host-status").textContent = "Modus live (Preview) · Palette bereit";
+        const swarmStatusEl = document.getElementById("swarm-status");
+        swarmStatusEl.replaceChildren();
+        swarmStatusEl.append("Lokales Preview-Modell aktiv · ");
+        const liveParam = document.createElement("span");
+        liveParam.className = "mono nowrap";
+        liveParam.textContent = "?live=1";
+        swarmStatusEl.append(liveParam, " für Live-Backend");
+        return;
+      }
+      try {
+        const session = await getJson(API_ENDPOINTS.session);
+        state.token = session.token || "";
+        state.liveConnected = true;
+        document.getElementById("mode-pill").textContent = session.mode || "live";
+        document.getElementById("host-status").textContent =
+          "Modus " + (session.mode || "live") + " · Palette bereit";
+        await refreshDesk();
+      } catch (_err) {
+        state.liveConnected = false;
+        document.getElementById("host-status").textContent = "Modus live (Preview) · Fallback aktiv";
+        document.getElementById("swarm-status").textContent =
+          "Live-Backend nicht erreichbar · Lokales Preview-Datenmodell aktiv";
+      }
+    }
+
+    function tick() {
+      if (document.hidden) return;
+      const now = new Date();
+      document.getElementById("clock").textContent =
+        now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function handlePreviewCommand(text) {
+      const cmd = String(text || "").trim();
+      const lower = cmd.toLowerCase();
+      if (!cmd) return;
+      if (lower.includes("909") || lower.includes("303") || lower.includes("sequencer")) {
+        closePalette();
+        openSequencer(document.getElementById("search-btn"));
+        logAction("Geöffnet: Aether 909+303 Step-Sequencer (Sandbox)");
+        return;
+      }
+      if (cmd === "aether-verify" || cmd === "aether-status") {
+        closePalette();
+        openApp("", cmd + " (Preview)", {
+          srcdoc: buildInfoDoc(cmd + " · Lokale Preview-Prüfung", [
+            "command: " + cmd,
+            "match_type: local (allowlist)",
+            "mode: live (Preview-Simulation)",
+            "result: OK — Design-Tokens & ARIA aktiv"
+          ], state.theme),
+          trigger: document.getElementById("search-btn")
+        });
+        logAction("Lokaler Befehl simuliert: " + cmd);
+        return;
+      }
+      if (cmd === "df -h" || cmd === "free -h" || cmd === "lsblk -f") {
+        closePalette();
+        openApp("", "Freigabe erforderlich: " + cmd, {
+          srcdoc: buildInfoDoc("Governance-Proposal (Preview)", [
+            "command: " + cmd,
+            "match_type: governance (deny-by-default)",
+            "approval: Menschliche Freigabe erforderlich",
+            "status: Keine Ausführung in Design-Preview"
+          ], state.theme),
+          trigger: document.getElementById("search-btn")
+        });
+        logAction("Governance-Freigabe-Entwurf erzeugt: " + cmd);
+        return;
+      }
+      const id = state.nextJobId++;
+      state.jobs.unshift({
+        id: id,
+        status: "completed",
+        runtime_sec: 1,
+        prompt: cmd,
+        slug: "preview-job-" + id,
+        app_url: "#sequencer-demo"
+      });
+      renderJobs(state.jobs);
+      closePalette();
+      drawer.classList.add("open");
+      syncExpanded();
+      logAction("Preview-Swarm-Job #" + id + " erstellt: " + cmd);
+    }
+
+    async function submitPalette(text) {
+      if (state.submitting) return;
+      state.submitting = true;
+      setStatus("Läuft…", false);
+      try {
+        const chosen = state.matches[state.matchIndex];
+        const payloadText = chosen && input.value.trim() === "" ? chosen.command : text;
+        if (!state.liveConnected) {
+          setStatus("Preview-Aktion bereit.", true);
+          handlePreviewCommand(payloadText);
+          return;
+        }
+        const result = await postJson(API_ENDPOINTS.palette, { text: payloadText });
+        document.getElementById("swarm-status").textContent = result.message || "Fertig";
+        closePalette();
+        await refreshDesk();
+        if (result.action === "swarm") startPoll();
+        if (result.open && result.app_url) {
+          drawer.classList.add("open");
+          syncExpanded();
+          openApp(result.app_url, payloadText);
+        }
+      } catch (err) {
+        setStatus(String(err.message || err), false);
+      } finally {
+        state.submitting = false;
+      }
+    }
+
+    function applyHashView() {
+      const raw = String(window.location.hash || "").replace(/^#/, "");
+      if (!raw) return;
+      const params = new URLSearchParams(raw);
+      const hashTheme = params.get("theme");
+      if (hashTheme === "light" || hashTheme === "dark") {
+        applyTheme(hashTheme, false);
+      }
+      const view = params.get("view");
+      if (view === "light") {
+        applyTheme("light", false);
+      } else if (view === "dark") {
+        applyTheme("dark", false);
+      } else if (view === "palette") {
+        openPalette("");
+      } else if (view === "sequencer") {
+        openSequencer(document.getElementById("card-open-seq"));
+      } else if (view === "start") {
+        drawer.classList.remove("open");
+        startMenu.classList.add("open");
+        syncExpanded();
+      } else if (view === "jobs") {
+        startMenu.classList.remove("open");
+        drawer.classList.add("open");
+        syncExpanded();
+      }
+    }
+
+    /* Deterministic preview helper for automated screenshots */
+    window.__aetherPreview = {
+      setTheme(theme) { applyTheme(theme, false); },
+      openPalette(query) { openPalette(query || ""); },
+      openSequencer() { openSequencer(document.getElementById("card-open-seq")); },
+      openStart() { drawer.classList.remove("open"); startMenu.classList.add("open"); syncExpanded(); },
+      openJobs() { startMenu.classList.remove("open"); drawer.classList.add("open"); syncExpanded(); },
+      closeAll() {
+        overlay.classList.remove("open");
+        startMenu.classList.remove("open");
+        drawer.classList.remove("open");
+        if (appWindow.classList.contains("open")) closeApp();
+        syncExpanded();
+      },
+      getState() {
+        return {
+          theme: state.theme,
+          paletteOpen: overlay.classList.contains("open"),
+          startOpen: startMenu.classList.contains("open"),
+          drawerOpen: drawer.classList.contains("open"),
+          appOpen: appWindow.classList.contains("open"),
+          jobs: state.jobs.length,
+          apps: state.apps.length
+        };
+      }
+    };
+
+    /* Event Listeners */
+    document.getElementById("search-btn").addEventListener("click", () => openPalette(""));
+    document.getElementById("card-open-seq").addEventListener("click", (ev) => openSequencer(ev.currentTarget));
+    document.getElementById("card-open-jobs").addEventListener("click", () => {
+      startMenu.classList.remove("open");
+      drawer.classList.toggle("open");
+      syncExpanded();
+    });
+    startBtn.addEventListener("click", () => {
+      drawer.classList.remove("open");
+      startMenu.classList.toggle("open");
+      syncExpanded();
+    });
+    document.getElementById("start-close").addEventListener("click", () => closeStartMenu(true));
+    jobBadge.addEventListener("click", () => {
+      startMenu.classList.remove("open");
+      drawer.classList.toggle("open");
+      syncExpanded();
+    });
+    document.getElementById("drawer-close").addEventListener("click", () => closeDrawer(true));
+    themeToggle.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      logAction("Design gewechselt: " + state.theme);
+    });
+    document.getElementById("app-close").addEventListener("click", closeApp);
+    appMaxBtn.addEventListener("click", () => {
+      appWindow.classList.toggle("max");
+      syncExpanded();
+    });
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) closePalette();
+    });
+    document.querySelectorAll(".quick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const cmd = chip.getAttribute("data-quick-cmd") || "";
+        handlePreviewCommand(cmd);
+      });
+    });
+
+    input.addEventListener("input", () => {
+      schedulePreview(input.value);
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const key = String(event.key || "").toLowerCase();
+      if (event.ctrlKey && event.shiftKey && (key === "p" || event.code === "KeyP")) {
+        event.preventDefault();
+        openPalette("");
+        return;
+      }
+      if (event.key === "Escape") {
+        if (overlay.classList.contains("open")) {
+          event.preventDefault();
+          closePalette();
+        } else if (startMenu.classList.contains("open")) {
+          event.preventDefault();
+          closeStartMenu(true);
+        } else if (drawer.classList.contains("open")) {
+          event.preventDefault();
+          closeDrawer(true);
+        } else if (appWindow.classList.contains("open")) {
+          event.preventDefault();
+          closeApp();
+        }
+        return;
+      }
+      if (!overlay.classList.contains("open")) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (state.matches.length) {
+          state.matchIndex = (state.matchIndex + 1) % state.matches.length;
+          updateActiveOption();
+        }
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (state.matches.length) {
+          state.matchIndex = (state.matchIndex - 1 + state.matches.length) % state.matches.length;
+          updateActiveOption();
+        }
+      }
+    });
+
+    input.addEventListener("keydown", async (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const text = input.value.trim();
+      const chosen = state.matches[state.matchIndex];
+      if (!text && !chosen) return;
+      await submitPalette(text || (chosen && chosen.command) || "");
+    });
+
+    /* Viewport-clamped Drag */
+    const dragHandle = document.getElementById("app-drag");
+    dragHandle.addEventListener("mousedown", (event) => {
+      if (appWindow.classList.contains("max")) return;
+      if (event.target.closest("button")) return;
+      const rect = appWindow.getBoundingClientRect();
+      const isRtl = getComputedStyle(document.documentElement).direction === "rtl";
+      const startX = isRtl ? (window.innerWidth - rect.right) : rect.left;
+      state.drag = {
+        dx: event.clientX - startX,
+        dy: event.clientY - rect.top,
+        w: rect.width,
+        h: rect.height,
+        isRtl: isRtl
+      };
+    });
+    window.addEventListener("mousemove", (event) => {
+      if (!state.drag) return;
+      const maxX = Math.max(0, window.innerWidth - state.drag.w);
+      const maxY = Math.max(0, window.innerHeight - 48 - state.drag.h);
+      const rawX = state.drag.isRtl ? (window.innerWidth - event.clientX) - state.drag.dx : event.clientX - state.drag.dx;
+      const nx = Math.min(maxX, Math.max(0, rawX));
+      const ny = Math.min(maxY, Math.max(0, event.clientY - state.drag.dy));
+      appWindow.style.insetInlineStart = nx + "px";
+      appWindow.style.insetBlockStart = ny + "px";
+    });
+    window.addEventListener("mouseup", () => { state.drag = null; });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        tick();
+        refreshDesk();
+      }
+    });
+    window.addEventListener("hashchange", applyHashView);
+
+    applyTheme(readSavedTheme(), false);
+    boot();
+    applyHashView();
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

@@ -266,6 +266,14 @@ def resolve_palette_command(text: str) -> dict[str, Any]:
             "message": f"Starte {local['label']}",
         }
 
+    if looks_like_shell(prompt):
+        return {
+            "action": "proposal",
+            "match_type": "governance",
+            "command": prompt,
+            "message": "Systembefehl braucht Freigabe. Es wird ein Proposal angelegt.",
+        }
+
     if any(hint in lowered for hint in DAW_HINTS):
         target = find_ableton_executable()
         if target:
@@ -283,14 +291,6 @@ def resolve_palette_command(text: str) -> dict[str, Any]:
             "match_type": "local",
             "label": "Ableton Live",
             "message": "Ableton Live ist auf diesem System nicht installiert",
-        }
-
-    if looks_like_shell(prompt):
-        return {
-            "action": "proposal",
-            "match_type": "governance",
-            "command": prompt,
-            "message": "Systembefehl braucht Freigabe. Es wird ein Proposal angelegt.",
         }
 
     return {

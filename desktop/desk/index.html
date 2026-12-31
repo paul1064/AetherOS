@@ -1,189 +1,1497 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>AetherOS</title>
   <style>
-    :root {
+    :root,
+    [data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0f1419;
-      --taskbar: #1b232c;
-      --panel: #24303a;
-      --ink: #f3f6f8;
-      --muted: #9aabba;
-      --line: #334250;
-      --accent: #3aa0ff;
-      --good: #7dcea0;
+      --color-surface: #0b1016;
+      --color-surface-sunken: #070b10;
+      --color-surface-elevated: #121922;
+      --color-surface-overlay: #18222e;
+      --color-on-surface: #e8eff7;
+      --color-muted: #96a8bc;
+      --color-border: #2b3948;
+      --color-border-strong: #647c96;
+      --color-focus-ring: #7dd3fc;
+
+      --color-primary: #38bdf8;
+      --color-on-primary: #06131e;
+      --color-primary-hover: #7dd3fc;
+      --color-primary-soft: #102b3d;
+
+      --color-success: #4ade80;
+      --color-on-success: #052010;
+      --color-success-soft: #0d2b1b;
+
+      --color-warning: #fbbf24;
+      --color-on-warning: #1f1402;
+      --color-warning-soft: #2d2106;
+
+      --color-danger: #f87171;
+      --color-on-danger: #260808;
+      --color-danger-soft: #331417;
+
+      --color-accent-teal: #2dd4bf;
+      --scrim: rgba(4, 8, 12, 0.74);
+
+      --font-heading: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+      --font-body: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+      --font-mono: "JetBrainsMono Nerd Font", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", ui-monospace, monospace;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-full: 9999px;
+
+      --motion-fast: 100ms;
+      --motion-enter: 160ms;
+      --motion-exit: 110ms;
+      --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+      --shadow-overlay: 0 20px 44px rgba(0, 0, 0, 0.56);
+      --shadow-window: 0 14px 32px rgba(0, 0, 0, 0.48);
     }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --color-surface: #f3f6fa;
+      --color-surface-sunken: #e7edf4;
+      --color-surface-elevated: #ffffff;
+      --color-surface-overlay: #ffffff;
+      --color-on-surface: #0f172a;
+      --color-muted: #475569;
+      --color-border: #cbd5e1;
+      --color-border-strong: #64748b;
+      --color-focus-ring: #0284c7;
+
+      --color-primary: #0369a1;
+      --color-on-primary: #ffffff;
+      --color-primary-hover: #075985;
+      --color-primary-soft: #e0f2fe;
+
+      --color-success: #166534;
+      --color-on-success: #ffffff;
+      --color-success-soft: #dcfce7;
+
+      --color-warning: #92400e;
+      --color-on-warning: #ffffff;
+      --color-warning-soft: #fef3c7;
+
+      --color-danger: #b91c1c;
+      --color-on-danger: #ffffff;
+      --color-danger-soft: #fee2e2;
+
+      --color-accent-teal: #0f766e;
+      --scrim: rgba(15, 23, 42, 0.48);
+
+      --shadow-overlay: 0 16px 36px rgba(15, 23, 42, 0.18);
+      --shadow-window: 0 12px 28px rgba(15, 23, 42, 0.16);
+    }
+
     * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { block-size: 100%; }
+
     body {
       margin: 0;
-      background:
-        radial-gradient(circle at 20% 20%, #1d3b55 0, transparent 40%),
-        radial-gradient(circle at 80% 0%, #243044 0, transparent 35%),
-        var(--bg);
-      color: var(--ink);
-      font-family: "Segoe UI", "Noto Sans", sans-serif;
+      background-color: var(--color-surface);
+      background-image:
+        linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      background-position: -1px -1px;
+      color: var(--color-on-surface);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.45;
       overflow: hidden;
     }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: var(--color-surface);
+      opacity: 0.88;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      min-block-size: 34px;
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      color: var(--color-on-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--motion-ease),
+                  border-color var(--motion-fast) var(--motion-ease),
+                  color var(--motion-fast) var(--motion-ease),
+                  transform var(--motion-fast) var(--motion-ease);
+    }
+
+    button:hover {
+      background: var(--color-surface-overlay);
+      border-color: var(--color-primary);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    [role="option"]:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      border-color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+      color: var(--color-on-primary);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--color-border);
+    }
+
+    .btn-danger {
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+      background: var(--color-surface-elevated);
+    }
+
+    .btn-danger:hover {
+      background: var(--color-danger-soft);
+      border-color: var(--color-danger);
+    }
+
+    .icon {
+      inline-size: 16px;
+      block-size: 16px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-lg {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    /* Desktop Workspace Shell */
     .desktop {
-      height: calc(100% - 48px);
-      padding: 20px;
       position: relative;
+      z-index: 1;
+      block-size: calc(100% - 48px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-block: var(--space-4) var(--space-5);
+      padding-inline: var(--space-5);
     }
-    .hint { max-width: 640px; color: var(--muted); line-height: 1.5; }
+
+    .workspace {
+      max-inline-size: 1200px;
+      margin-inline: auto;
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    /* Header Bar */
+    .ws-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-block-end: var(--space-3);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-inline-size: 0;
+    }
+
+    .brand-mark {
+      inline-size: 36px;
+      block-size: 36px;
+      border-radius: var(--radius-md);
+      background: var(--color-primary-soft);
+      border: 1px solid var(--color-primary);
+      color: var(--color-primary);
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-family: var(--font-heading);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--color-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-block: 3px;
+      padding-inline: var(--space-2);
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-elevated);
+      color: var(--color-on-surface);
+      white-space: nowrap;
+    }
+
+    .badge-warning {
+      background: var(--color-warning-soft);
+      border-color: var(--color-warning);
+      color: var(--color-warning);
+    }
+
+    .badge-success {
+      background: var(--color-success-soft);
+      border-color: var(--color-success);
+      color: var(--color-success);
+    }
+
+    .badge-danger {
+      background: var(--color-danger-soft);
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+    }
+
+    .badge-primary {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    .badge-teal {
+      background: var(--color-surface-sunken);
+      border-color: var(--color-accent-teal);
+      color: var(--color-accent-teal);
+    }
+
+    .badge-wrap {
+      white-space: normal;
+      line-height: 1.25;
+    }
+
+    /* HUD Status Grid */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: var(--space-3);
+    }
+
+    .card {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      display: grid;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .card-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-muted);
+    }
+
+    .card-value {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--color-on-surface);
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--color-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-block-start: var(--space-1);
+    }
+
+    /* Quick Start Section */
+    .section-panel {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .section-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.55fr) repeat(3, minmax(180px, 1fr));
+      gap: var(--space-2);
+    }
+
+    .quick-chip {
+      justify-content: space-between;
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      min-block-size: 46px;
+      text-align: start;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .quick-chip:hover {
+      background: var(--color-surface-overlay);
+      border-color: var(--color-primary);
+    }
+
+    .chip-main {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    .chip-label {
+      font-weight: 600;
+      font-size: 0.84rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Shell Info Strip */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--space-3);
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding-block: 1px;
+      padding-inline: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: var(--color-surface-sunken);
+      color: var(--color-on-surface);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .status-line {
+      margin: 0;
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border);
+      font-size: 0.84rem;
+      color: var(--color-on-surface);
+    }
+
+    /* Taskbar */
     .taskbar {
-      position: fixed; left: 0; right: 0; bottom: 0; height: 48px;
-      display: flex; align-items: center; gap: 8px; padding: 0 10px;
-      background: var(--taskbar); border-top: 1px solid var(--line);
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      block-size: 48px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      border-block-start: 1px solid var(--color-border);
     }
-    button, .task-btn {
-      background: #2b3844; color: var(--ink); border: 1px solid var(--line);
-      min-height: 32px; padding: 0 10px; cursor: pointer; font: inherit;
+
+    .search-btn {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      justify-content: space-between;
+      color: var(--color-muted);
+      background: var(--color-surface-sunken);
+      border-color: var(--color-border-strong);
+      text-align: start;
+      overflow: hidden;
     }
-    .search { flex: 1; min-width: 0; text-align: left; color: var(--muted); overflow: hidden; }
-    #clock { margin-left: auto; color: var(--muted); white-space: nowrap; }
-    #job-badge { min-width: 84px; }
+
+    .search-btn:hover {
+      color: var(--color-on-surface);
+      background: var(--color-surface-overlay);
+    }
+
+    .search-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shortcut-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding-block: 1px;
+      padding-inline: 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-elevated);
+      color: var(--color-muted);
+      flex: 0 0 auto;
+    }
+
+    #job-badge {
+      min-inline-size: 86px;
+      white-space: nowrap;
+    }
+
+    #theme-toggle {
+      min-inline-size: 36px;
+      padding-inline: var(--space-2);
+    }
+
+    #clock {
+      margin-inline-start: auto;
+      padding-inline: var(--space-2);
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    /* Command Palette Overlay (solid scrim, no glass blur per density=8) */
     .overlay {
-      display: none; position: fixed; inset: 0; background: rgba(6, 10, 14, 0.45);
-      align-items: flex-start; justify-content: center; padding: 12vh 12px 64px;
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--scrim);
+      align-items: flex-start;
+      justify-content: center;
+      padding-block: 8vh 64px;
+      padding-inline: var(--space-3);
     }
-    .overlay.open { display: flex; }
-    .palette, .start-menu, #drawer {
-      background: var(--panel); border: 1px solid var(--line);
+
+    .overlay.open {
+      display: flex;
     }
+
     .palette {
-      width: min(720px, 100%); padding: 10px;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+      inline-size: min(720px, 100%);
+      background: var(--color-surface-overlay);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      box-shadow: var(--shadow-overlay);
+      display: grid;
+      gap: var(--space-2);
+      transform-origin: top center;
+      animation: panel-in var(--motion-enter) var(--motion-ease);
     }
+
+    @keyframes panel-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .palette-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      padding-inline: var(--space-3);
+    }
+
+    .palette-input-wrap:focus-within {
+      border-color: var(--color-focus-ring);
+      box-shadow: 0 0 0 2px var(--color-primary-soft);
+    }
+
     #palette-input {
-      width: 100%; height: 48px; border: 0; outline: none;
-      background: #151c23; color: var(--ink); padding: 0 14px;
-      font: inherit; font-size: 1.05rem;
+      inline-size: 100%;
+      block-size: 44px;
+      border: 0;
+      background: transparent;
+      color: var(--color-on-surface);
+      font-size: 1rem;
+      min-inline-size: 0;
     }
-    #palette-status, #swarm-status, #match-meta {
-      margin: 8px 4px 2px; color: var(--muted); min-height: 1.2em;
+
+    #palette-input:focus-visible {
+      outline: none;
     }
-    .ok { color: var(--good); }
-    #match-list, #job-list, #shelf-list { display: grid; gap: 6px; }
-    .match, .job, .shelf-item { border-top: 1px solid var(--line); padding: 8px 0; }
-    .match.active { outline: 1px solid var(--accent); }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    #drawer, .start-menu {
-      display: none; position: absolute; overflow: auto;
-      padding: 12px; z-index: 4;
+
+    #palette-input::placeholder {
+      color: var(--color-muted);
     }
-    #drawer.open, .start-menu.open { display: block; }
+
+    .palette-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-inline: var(--space-1);
+      font-size: 0.8rem;
+      color: var(--color-muted);
+    }
+
+    .ok {
+      color: var(--color-success);
+      font-weight: 600;
+    }
+
+    #match-list {
+      display: grid;
+      gap: 4px;
+      max-block-size: min(58vh, 460px);
+      overflow-y: auto;
+      padding-block: 2px;
+    }
+
+    .match {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-block: var(--space-2);
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: var(--color-surface-elevated);
+      cursor: pointer;
+    }
+
+    .match:hover {
+      background: var(--color-primary-soft);
+      border-color: var(--color-border-strong);
+    }
+
+    .match.active {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+    }
+
+    .match-text {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .match-cmd {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--color-on-surface);
+      overflow-wrap: anywhere;
+    }
+
+    .match-desc {
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      overflow-wrap: anywhere;
+    }
+
+    /* Start Menu & Jobs Drawer */
+    .start-menu,
     #drawer {
-      right: 12px; bottom: 12px; width: min(380px, calc(100% - 24px)); max-height: 52%;
+      display: none;
+      position: fixed;
+      inset-block-end: 56px;
+      z-index: 25;
+      background: var(--color-surface-overlay);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-overlay);
+      padding: var(--space-3);
+      overflow-y: auto;
+      max-block-size: min(62vh, 520px);
+      animation: panel-in var(--motion-enter) var(--motion-ease);
     }
+
+    .start-menu.open,
+    #drawer.open {
+      display: grid;
+      gap: var(--space-3);
+      align-content: start;
+    }
+
     .start-menu {
-      left: 12px; bottom: 12px; width: min(420px, calc(100% - 24px)); max-height: 60%;
+      inset-inline-start: var(--space-3);
+      inline-size: min(420px, calc(100% - 24px));
     }
+
+    #drawer {
+      inset-inline-end: var(--space-3);
+      inline-size: min(420px, calc(100% - 24px));
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-block-end: var(--space-2);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .panel-header strong {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 0.92rem;
+    }
+
+    #shelf-list,
+    #job-list {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .job,
+    .shelf-item {
+      background: var(--color-surface-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-3);
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .item-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+      overflow-wrap: anywhere;
+    }
+
+    .item-meta {
+      font-size: 0.78rem;
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    /* Sandboxed App Window */
     #app-window {
-      display: none; position: absolute; left: 24px; top: 24px;
-      width: min(920px, calc(100% - 48px)); height: min(640px, calc(100% - 48px));
-      background: #0b1015; border: 1px solid var(--line); z-index: 5;
+      display: none;
+      position: fixed;
+      inset-inline-start: 28px;
+      inset-block-start: 24px;
+      inline-size: min(980px, calc(100% - 56px));
+      block-size: min(490px, calc(100% - 88px));
+      z-index: 30;
+      background: var(--color-surface-sunken);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-window);
+      overflow: hidden;
     }
-    #app-window.open { display: grid; grid-template-rows: 36px 1fr; }
-    #app-window.max { left: 0; top: 0; width: 100%; height: 100%; }
+
+    #app-window.open {
+      display: grid;
+      grid-template-rows: 42px 1fr;
+    }
+
+    #app-window.max {
+      inset-inline-start: 0 !important;
+      inset-block-start: 0 !important;
+      inline-size: 100%;
+      block-size: calc(100% - 48px);
+      border-radius: 0;
+      border-inline: 0;
+      border-block-start: 0;
+    }
+
     #app-window header {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; padding: 0 8px; background: var(--taskbar); cursor: move;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-block: 0;
+      padding-inline: var(--space-3);
+      background: var(--color-surface-elevated);
+      border-block-end: 1px solid var(--color-border);
+      cursor: move;
+      user-select: none;
     }
-    #app-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #app-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+
+    .win-title-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+
+    #app-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #app-frame {
+      inline-size: 100%;
+      block-size: 100%;
+      border: 0;
+      background: var(--color-surface-sunken);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1100px) {
+      .chip-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     @media (max-width: 1024px) {
-      .desktop { padding: 10px; }
-      .hint { max-width: 100%; }
-      #app-window { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+      .desktop {
+        padding-inline: var(--space-3);
+      }
+
+      #app-window {
+        inset-inline-start: 12px;
+        inset-block-start: 12px;
+        inline-size: calc(100% - 24px);
+        block-size: min(520px, calc(100% - 72px));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .desktop {
+        padding-block: var(--space-3) var(--space-4);
+        padding-inline: var(--space-2);
+      }
+
+      .shortcut-pill {
+        display: none;
+      }
+
+      .taskbar {
+        padding-inline: var(--space-2);
+        gap: 6px;
+      }
+
+      #start-btn .btn-label {
+        display: none;
+      }
+
+      #job-badge {
+        min-inline-size: auto;
+        padding-inline: var(--space-2);
+      }
+
+      .start-menu,
+      #drawer {
+        inset-inline-start: 8px;
+        inset-inline-end: 8px;
+        inline-size: calc(100% - 16px);
+      }
+
+      #app-window {
+        inset-inline-start: 8px;
+        inset-block-start: 8px;
+        inline-size: calc(100% - 16px);
+        block-size: calc(100% - 64px);
+      }
+
+      .hud-grid,
+      .chip-grid,
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .chip-label {
+        white-space: normal;
+      }
+    }
+
+    @media (pointer: coarse) {
+      button,
+      .quick-chip,
+      .match {
+        min-block-size: 44px;
+      }
+
+      #theme-toggle,
+      #start-btn,
+      #app-max,
+      #app-close {
+        min-inline-size: 44px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+      }
     }
   </style>
 </head>
 <body>
-  <main class="desktop">
-    <p class="hint">
-      AetherOS Shell. Drücke <strong>Strg+Umschalt+P</strong>, tippe zum Beispiel
-      <em>DAW for Tekno Synths</em> und Enter. Lokale Programme starten sofort.
-      Systembefehle brauchen Freigabe. Alles Neue geht an den Swarm.
-    </p>
-    <p class="hint" id="host-status">Verbinde…</p>
-    <p class="hint" id="swarm-status">Swarm wird geladen…</p>
-    <section id="app-window">
-      <header id="app-drag">
-        <span id="app-title">Artefakt</span>
-        <span class="row-actions">
-          <button type="button" id="app-max">Maximieren</button>
-          <button type="button" id="app-close">Schließen</button>
+  <main class="desktop" aria-label="AetherOS Workspace">
+    <div class="workspace">
+      <header class="ws-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+              <line x1="12" y1="22" x2="12" y2="12"></line>
+              <polyline points="21 7 12 12 3 7"></polyline>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>AetherOS</h1>
+            <p class="brand-sub">Sovereign Local-First Agentic OS Shell · Tactical Obsidian &amp; Daylight Precision</p>
+          </div>
+        </div>
+        <span class="badge badge-success badge-wrap" id="governance-badge">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <polyline points="9 12 11 14 15 10"></polyline>
+          </svg>
+          Governance: deny-by-default · Loopback Protected
         </span>
       </header>
-      <iframe id="app-frame" sandbox="allow-scripts allow-downloads" title="Swarm-Artefakt"></iframe>
-    </section>
-    <aside class="start-menu" id="start-menu">
-      <strong>Start</strong>
-      <div id="shelf-list"></div>
-    </aside>
-    <aside id="drawer">
-      <strong>Swarm-Jobs</strong>
-      <div id="job-list"></div>
-    </aside>
+
+      <section class="hud-grid" aria-label="Systemstatus">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+              Systemmodus
+            </span>
+            <span class="badge badge-primary" id="mode-pill">Verbinde</span>
+          </div>
+          <p class="card-value mono" id="host-status" aria-live="polite">Verbinde…</p>
+          <p class="card-meta">Governance: <strong class="mono">deny-by-default</strong> · Offline-Assets only</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              Swarm-Engine
+            </span>
+            <span class="badge badge-teal" id="swarm-pill">Lädt</span>
+          </div>
+          <p class="card-value" id="swarm-headline">Swarm-Status</p>
+          <p class="card-meta" id="swarm-status" aria-live="polite">Swarm wird geladen…</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-label">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              Jobs &amp; Apps
+            </span>
+            <span class="badge badge-success mono" id="active-count-badge">0 läuft</span>
+          </div>
+          <p class="card-value mono" id="jobs-summary">0 Jobs · 0 Apps</p>
+          <div class="card-actions">
+            <button type="button" id="card-open-jobs">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+              Jobs-Drawer
+            </button>
+            <button type="button" id="card-open-shelf" class="btn-primary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+              </svg>
+              App-Shelf
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <section class="section-panel" aria-label="Schnellstart">
+        <div class="section-title-row">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            Schnellstart-Chips
+          </h2>
+          <span class="badge">Klick sendet an Befehlspalette · Systembefehle brauchen Freigabe</span>
+        </div>
+        <div class="chip-grid">
+          <button type="button" class="quick-chip" data-quick-cmd="4x16 Step-Sequencer 909 + 303" data-quick-type="swarm">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="4" height="18"></rect>
+                <rect x="10" y="8" width="4" height="13"></rect>
+                <rect x="17" y="5" width="4" height="16"></rect>
+              </svg>
+              <span class="chip-label">4x16 Step-Sequencer 909 + 303</span>
+            </span>
+            <span class="badge badge-teal">swarm</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="aether-verify" data-quick-type="local">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span class="chip-label mono">aether-verify</span>
+            </span>
+            <span class="badge badge-primary">local</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="aether-status" data-quick-type="local">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span class="chip-label mono">aether-status</span>
+            </span>
+            <span class="badge badge-primary">local</span>
+          </button>
+
+          <button type="button" class="quick-chip" data-quick-cmd="df -h" data-quick-type="governance">
+            <span class="chip-main">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+              </svg>
+              <span class="chip-label mono">df -h</span>
+            </span>
+            <span class="badge badge-warning">governance</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="info-grid" aria-label="Bedienung und Sandbox">
+        <div class="section-panel">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"></path>
+            </svg>
+            Tastatur-Souveränität
+          </h2>
+          <p class="hint">
+            Drücke <span class="kbd">Strg+Shift+P</span> für die Befehlspalette.
+            <span class="kbd">ArrowUp</span>/<span class="kbd">ArrowDown</span> navigiert Optionen,
+            <span class="kbd">Enter</span> startet (IME-sicher), <span class="kbd">Esc</span> schließt
+            die oberste Ebene (Palette, Start-Menü, Drawer oder App-Fenster).
+          </p>
+          <p class="status-line mono" id="action-log" aria-live="polite">Bereit · Warte auf Eingabe.</p>
+        </div>
+
+        <div class="section-panel">
+          <h2 class="section-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Sandbox &amp; Governance
+          </h2>
+          <p class="hint">
+            Lokale Programme starten nur über die strikte Allowlist. Systembefehle (<span class="mono">df -h</span>,
+            <span class="mono">free -h</span>) erzeugen freigabepflichtige Proposals. Swarm-Artefakte laufen isoliert
+            in einem <span class="mono">iframe sandbox="allow-scripts allow-downloads"</span> unter strikter CSP.
+          </p>
+          <p class="hint">
+            <span class="mono">variance: 6</span> · <span class="mono">motion: 3</span> · <span class="mono">density: 8</span>
+            · Dark &amp; Light Theme synchronisiert per <span class="mono">postMessage</span>.
+          </p>
+        </div>
+      </section>
+    </div>
   </main>
-  <footer class="taskbar">
-    <button type="button" id="start-btn">Start</button>
-    <button type="button" class="search" id="search-btn">Suchen oder Befehl eingeben  ·  Strg+Shift+P</button>
-    <button type="button" id="job-badge">Jobs 0</button>
-    <div id="clock">--:--</div>
+
+  <section id="app-window" role="dialog" aria-modal="false" aria-labelledby="app-title">
+    <header id="app-drag">
+      <div class="win-title-group">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+        </svg>
+        <span id="app-title">Artefakt</span>
+        <span class="badge badge-teal">sandboxed</span>
+      </div>
+      <span class="row-actions">
+        <button type="button" id="app-max" aria-expanded="false" aria-label="Fenster maximieren">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span class="btn-label">Maximieren</span>
+        </button>
+        <button type="button" id="app-close" aria-label="Fenster schließen">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+          <span class="btn-label">Schließen</span>
+        </button>
+      </span>
+    </header>
+    <iframe id="app-frame" sandbox="allow-scripts allow-downloads" title="Swarm-Artefakt"></iframe>
+  </section>
+
+  <aside class="start-menu" id="start-menu" aria-label="Start-Menü App-Shelf">
+    <div class="panel-header">
+      <strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        Start · App-Shelf
+      </strong>
+      <button type="button" class="btn-ghost" id="start-close" aria-label="Start-Menü schließen">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="shelf-list"></div>
+  </aside>
+
+  <aside id="drawer" aria-label="Swarm-Jobs">
+    <div class="panel-header">
+      <strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        Swarm-Jobs
+      </strong>
+      <button type="button" class="btn-ghost" id="drawer-close" aria-label="Jobs-Drawer schließen">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="job-list"></div>
+  </aside>
+
+  <footer class="taskbar" aria-label="Taskleiste">
+    <button type="button" id="start-btn" aria-expanded="false" aria-controls="start-menu" aria-label="Start-Menü öffnen">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="14" y="14" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+      </svg>
+      <span class="btn-label">Start</span>
+    </button>
+
+    <button type="button" class="search-btn" id="search-btn" aria-label="Befehlspalette öffnen (Strg+Shift+P)">
+      <span class="chip-main">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span class="search-label">Suchen oder Befehl eingeben</span>
+      </span>
+      <span class="shortcut-pill">Strg+Shift+P</span>
+    </button>
+
+    <button type="button" id="theme-toggle" aria-pressed="false" aria-label="Zum hellen Design wechseln" title="Design umschalten">
+      <svg class="icon" id="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line>
+        <line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+    </button>
+
+    <button type="button" id="job-badge" aria-expanded="false" aria-controls="drawer">Jobs 0</button>
+    <div id="clock" aria-label="Uhrzeit">--:--</div>
   </footer>
+
   <div class="overlay" id="overlay">
-    <div class="palette" role="dialog" aria-label="Befehlspalette">
-      <input id="palette-input" type="text" maxlength="2000" placeholder="DAW for Tekno Synths" autocomplete="off" />
-      <div id="palette-status">Enter startet. Esc schließt.</div>
-      <div id="match-meta">Match: —</div>
-      <div id="match-list"></div>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Befehlspalette">
+      <div class="palette-input-wrap">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <input
+          id="palette-input"
+          type="text"
+          maxlength="2000"
+          placeholder="DAW for Tekno Synths"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="match-list"
+          aria-activedescendant=""
+          aria-label="Befehl oder Swarm-Prompt eingeben"
+        />
+      </div>
+      <div class="palette-meta-row">
+        <span id="palette-status" aria-live="polite">Enter startet. Esc schließt.</span>
+        <span id="match-meta" class="mono" aria-live="polite">Match: —</span>
+      </div>
+      <div id="match-list" role="listbox" aria-label="Befehlsvorschläge"></div>
     </div>
   </div>
+
   <script>
+    const API_ENDPOINTS = {
+      session: "/local/desk-session",
+      palette: "/local/palette",
+      palettePreview: "/local/palette/preview",
+      swarm: "/local/swarm",
+      swarmRetry: "/local/swarm/retry/",
+      appsBase: "/desk/apps/"
+    };
     const POLL_MS = 2000;
+    const THEME_KEY = "aetheros-desk-theme";
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
     const state = {
       token: "",
+      theme: "dark",
       submitting: false,
       matches: [],
       matchIndex: 0,
       lastFocus: null,
+      appTrigger: null,
       pollTimer: null,
       pollInFlight: false,
       drag: null,
       previewSeq: 0,
-      previewTimer: null
+      previewTimer: null,
+      jobs: [],
+      apps: []
     };
+
     const overlay = document.getElementById("overlay");
     const input = document.getElementById("palette-input");
     const statusEl = document.getElementById("palette-status");
+    const matchMeta = document.getElementById("match-meta");
+    const matchList = document.getElementById("match-list");
     const drawer = document.getElementById("drawer");
     const startMenu = document.getElementById("start-menu");
     const appWindow = document.getElementById("app-window");
+    const appFrame = document.getElementById("app-frame");
+    const startBtn = document.getElementById("start-btn");
+    const jobBadge = document.getElementById("job-badge");
+    const appMaxBtn = document.getElementById("app-max");
+    const themeToggle = document.getElementById("theme-toggle");
+    const actionLog = document.getElementById("action-log");
+
+    function setThemeIcon(theme) {
+      const icon = document.getElementById("theme-icon");
+      icon.replaceChildren();
+      const nodes = theme === "dark"
+        ? [
+            { tag: "circle", attrs: { cx: "12", cy: "12", r: "5" } },
+            { tag: "line", attrs: { x1: "12", y1: "1", x2: "12", y2: "3" } },
+            { tag: "line", attrs: { x1: "12", y1: "21", x2: "12", y2: "23" } },
+            { tag: "line", attrs: { x1: "4.22", y1: "4.22", x2: "5.64", y2: "5.64" } },
+            { tag: "line", attrs: { x1: "18.36", y1: "18.36", x2: "19.78", y2: "19.78" } },
+            { tag: "line", attrs: { x1: "1", y1: "12", x2: "3", y2: "12" } },
+            { tag: "line", attrs: { x1: "21", y1: "12", x2: "23", y2: "12" } },
+            { tag: "line", attrs: { x1: "4.22", y1: "19.78", x2: "5.64", y2: "18.36" } },
+            { tag: "line", attrs: { x1: "18.36", y1: "5.64", x2: "19.78", y2: "4.22" } }
+          ]
+        : [
+            { tag: "path", attrs: { d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" } }
+          ];
+      nodes.forEach((def) => {
+        const el = document.createElementNS(SVG_NS, def.tag);
+        Object.keys(def.attrs).forEach((k) => el.setAttribute(k, def.attrs[k]));
+        icon.append(el);
+      });
+    }
+
+    function readSavedTheme() {
+      try {
+        const saved = window.localStorage.getItem(THEME_KEY);
+        if (saved === "dark" || saved === "light") return saved;
+      } catch (_err) {
+        /* ignore storage block */
+      }
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+        return "light";
+      }
+      return "dark";
+    }
+
+    function postThemeToFrame() {
+      if (!appWindow.classList.contains("open") || !appFrame.contentWindow) return;
+      try {
+        appFrame.contentWindow.postMessage({ type: "aether-theme", theme: state.theme }, "*");
+      } catch (_err) {
+        /* opaque origin guard */
+      }
+    }
+
+    function applyTheme(theme, persist) {
+      const safe = theme === "light" ? "light" : "dark";
+      state.theme = safe;
+      document.documentElement.dataset.theme = safe;
+      themeToggle.setAttribute("aria-pressed", String(safe === "light"));
+      themeToggle.setAttribute(
+        "aria-label",
+        safe === "light" ? "Zum dunklen Design wechseln" : "Zum hellen Design wechseln"
+      );
+      setThemeIcon(safe);
+      if (persist) {
+        try {
+          window.localStorage.setItem(THEME_KEY, safe);
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+      postThemeToFrame();
+    }
+
+    function logAction(text) {
+      actionLog.textContent = text;
+    }
 
     function setStatus(text, ok) {
       statusEl.textContent = text;
       statusEl.className = ok ? "ok" : "";
     }
-    function openPalette() {
-      state.lastFocus = document.activeElement;
-      overlay.classList.add("open");
-      input.value = "";
-      setStatus("Enter startet. Esc schließt.", false);
-      renderMatches([]);
-      input.focus();
-      previewMatches("");
+
+    function syncExpanded() {
+      input.setAttribute("aria-expanded", String(overlay.classList.contains("open")));
+      startBtn.setAttribute("aria-expanded", String(startMenu.classList.contains("open")));
+      jobBadge.setAttribute("aria-expanded", String(drawer.classList.contains("open")));
+      appMaxBtn.setAttribute("aria-expanded", String(appWindow.classList.contains("max")));
     }
-    function closePalette() {
-      overlay.classList.remove("open");
-      const target = state.lastFocus;
+
+    function badgeClassForType(matchType) {
+      if (matchType === "local") return "badge badge-primary";
+      if (matchType === "governance") return "badge badge-warning";
+      return "badge badge-teal";
+    }
+
+    function badgeClassForStatus(status) {
+      if (status === "completed") return "badge badge-success";
+      if (status === "running" || status === "queued") return "badge badge-primary";
+      return "badge badge-danger";
+    }
+
+    function isSafeAppUrl(url) {
+      const s = String(url || "").trim();
+      return s.startsWith("/") && !s.startsWith("//");
+    }
+
+    function openApp(url, title, trigger) {
+      if (!isSafeAppUrl(url)) {
+        logAction("Unsichere App-URL abgewiesen.");
+        return;
+      }
+      state.appTrigger = trigger || document.activeElement;
+      document.getElementById("app-title").textContent = title || "Artefakt";
+      startMenu.classList.remove("open");
+      appFrame.src = url;
+      appWindow.classList.add("open");
+      syncExpanded();
+      appMaxBtn.focus();
+      logAction("Sandbox-App geöffnet: " + (title || "Artefakt"));
+    }
+
+    function closeApp() {
+      appWindow.classList.remove("open");
+      appWindow.classList.remove("max");
+      appFrame.src = "about:blank";
+      syncExpanded();
+      const target = state.appTrigger;
+      state.appTrigger = null;
       if (target && typeof target.focus === "function") target.focus();
       else document.getElementById("search-btn").focus();
     }
+
+    function openPalette(prefill) {
+      if (!overlay.classList.contains("open")) {
+        state.lastFocus = document.activeElement;
+      }
+      startMenu.classList.remove("open");
+      drawer.classList.remove("open");
+      overlay.classList.add("open");
+      input.value = typeof prefill === "string" ? prefill : "";
+      setStatus("Enter startet. Esc schließt.", false);
+      state.matchIndex = 0;
+      renderMatches([]);
+      syncExpanded();
+      input.focus();
+      previewMatches(input.value);
+    }
+
+    function closePalette() {
+      overlay.classList.remove("open");
+      input.setAttribute("aria-activedescendant", "");
+      syncExpanded();
+      const target = state.lastFocus;
+      state.lastFocus = null;
+      if (target && typeof target.focus === "function") target.focus();
+      else document.getElementById("search-btn").focus();
+    }
+
+    function closeStartMenu(restoreFocus) {
+      startMenu.classList.remove("open");
+      syncExpanded();
+      if (restoreFocus) startBtn.focus();
+    }
+
+    function closeDrawer(restoreFocus) {
+      drawer.classList.remove("open");
+      syncExpanded();
+      if (restoreFocus) jobBadge.focus();
+    }
+
     async function fetchWithTimeout(url, options, timeoutMs) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -198,11 +1506,13 @@
         clearTimeout(timer);
       }
     }
+
     async function getJson(url) {
       const res = await fetchWithTimeout(url, {}, 4000);
       if (!res.ok) throw new Error(url + " HTTP " + res.status);
       return res.json();
     }
+
     async function postJson(url, body) {
       const res = await fetchWithTimeout(url, {
         method: "POST",
@@ -216,6 +1526,7 @@
       if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
       return payload;
     }
+
     async function deleteJson(url) {
       const res = await fetchWithTimeout(url, {
         method: "DELETE",
@@ -225,64 +1536,133 @@
       if (!res.ok) throw new Error(payload.detail || ("HTTP " + res.status));
       return payload;
     }
-    function openApp(url, title) {
-      document.getElementById("app-title").textContent = title || "Artefakt";
-      document.getElementById("app-frame").src = url;
-      appWindow.classList.add("open");
+
+    function updateActiveOption() {
+      const options = matchList.querySelectorAll("[role='option']");
+      let activeId = "";
+      options.forEach((el, idx) => {
+        const active = idx === state.matchIndex;
+        el.classList.toggle("active", active);
+        el.setAttribute("aria-selected", String(active));
+        if (active) {
+          activeId = el.id;
+          if (typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ block: "nearest" });
+          }
+        }
+      });
+      input.setAttribute("aria-activedescendant", activeId);
     }
-    function closeApp() {
-      appWindow.classList.remove("open");
-      appWindow.classList.remove("max");
-      document.getElementById("app-frame").src = "about:blank";
-    }
+
     function renderMatches(matches) {
       state.matches = matches || [];
       if (state.matchIndex >= state.matches.length) state.matchIndex = 0;
-      const list = document.getElementById("match-list");
-      list.replaceChildren();
+      if (state.matchIndex < 0) state.matchIndex = 0;
+      matchList.replaceChildren();
+      let activeId = "";
       state.matches.forEach((match, index) => {
+        const isActive = index === state.matchIndex;
         const row = document.createElement("div");
-        row.className = "match" + (index === state.matchIndex ? " active" : "");
-        row.textContent = (match.match_type || "local") + " · " + (match.command || match.label);
-        list.append(row);
+        row.className = "match" + (isActive ? " active" : "");
+        row.id = "match-opt-" + index;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(isActive));
+        if (isActive) activeId = row.id;
+
+        const textWrap = document.createElement("div");
+        textWrap.className = "match-text";
+        const cmd = document.createElement("span");
+        cmd.className = "match-cmd";
+        cmd.textContent = match.command || match.label || "";
+        const desc = document.createElement("span");
+        desc.className = "match-desc";
+        desc.textContent = match.label || match.command || "";
+        textWrap.append(cmd, desc);
+
+        const typeBadge = document.createElement("span");
+        typeBadge.className = badgeClassForType(match.match_type || "local");
+        typeBadge.textContent = match.match_type || "local";
+
+        row.append(textWrap, typeBadge);
+        row.addEventListener("mouseenter", () => {
+          state.matchIndex = index;
+          updateActiveOption();
+        });
+        row.addEventListener("click", () => {
+          state.matchIndex = index;
+          submitPalette(match.command || match.label || "");
+        });
+        matchList.append(row);
       });
+      input.setAttribute("aria-activedescendant", activeId);
     }
+
     function schedulePreview(text) {
       if (state.previewTimer) clearTimeout(state.previewTimer);
       state.previewTimer = setTimeout(() => { previewMatches(text); }, 120);
     }
+
     async function previewMatches(text) {
       const seq = ++state.previewSeq;
       try {
-        const preview = await getJson("/local/palette/preview?text=" + encodeURIComponent(text));
+        const preview = await getJson(API_ENDPOINTS.palettePreview + "?text=" + encodeURIComponent(text));
         if (seq !== state.previewSeq) return;
-        document.getElementById("match-meta").textContent =
+        matchMeta.textContent =
           "Match: " + (preview.match_type || preview.action || "—") +
           " · " + (preview.command || preview.label || preview.message || "—");
         renderMatches(preview.matches || []);
       } catch (err) {
         if (seq !== state.previewSeq) return;
-        document.getElementById("match-meta").textContent = String(err.message || err);
+        matchMeta.textContent = String(err.message || err);
       }
     }
+
+    function updateSummaryCards() {
+      const running = activeJobs(state.jobs);
+      jobBadge.textContent = "Jobs " + state.jobs.length;
+      document.getElementById("active-count-badge").textContent = running + " läuft";
+      document.getElementById("jobs-summary").textContent =
+        state.jobs.length + " Jobs · " + state.apps.length + " Apps";
+    }
+
     function renderJobs(jobs) {
+      state.jobs = jobs || [];
       const list = document.getElementById("job-list");
       list.replaceChildren();
-      document.getElementById("job-badge").textContent = "Jobs " + jobs.length;
-      jobs.forEach((job) => {
+      updateSummaryCards();
+      if (!state.jobs.length) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = "Noch keine Swarm-Jobs.";
+        list.append(empty);
+        return;
+      }
+      state.jobs.forEach((job) => {
         const row = document.createElement("div");
         row.className = "job";
-        const label = document.createElement("div");
-        label.textContent = "#" + job.id + " · " + job.status + " · " +
-          (job.runtime_sec || 0) + "s · " + (job.prompt || job.name);
-        row.append(label);
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+        const title = document.createElement("span");
+        title.className = "item-title";
+        title.textContent = "#" + job.id + " · " + (job.prompt || job.name || "Job");
+        const stBadge = document.createElement("span");
+        stBadge.className = badgeClassForStatus(job.status);
+        stBadge.textContent = job.status;
+        top.append(title, stBadge);
+
+        const meta = document.createElement("div");
+        meta.className = "item-meta";
+        meta.textContent = "Laufzeit: " + (job.runtime_sec || 0) + "s · Slug: " + (job.slug || "—");
+
         const actions = document.createElement("div");
         actions.className = "row-actions";
         if (job.status === "completed" && job.app_url) {
           const openBtn = document.createElement("button");
           openBtn.type = "button";
+          openBtn.className = "btn-primary";
           openBtn.textContent = "Öffnen";
-          openBtn.addEventListener("click", () => openApp(job.app_url, job.prompt || job.name));
+          openBtn.addEventListener("click", () => openApp(job.app_url, job.prompt || job.name, openBtn));
           actions.append(openBtn);
         }
         if (job.status === "failed" || job.status === "completed") {
@@ -291,116 +1671,166 @@
           retryBtn.textContent = "Retry";
           retryBtn.addEventListener("click", async () => {
             try {
-              const result = await postJson("/local/swarm/retry/" + job.id, {});
+              const result = await postJson(API_ENDPOINTS.swarmRetry + encodeURIComponent(job.id), {});
               await refreshDesk();
-              if (result.app_url) openApp(result.app_url, result.slug || job.prompt);
+              if (result.app_url) openApp(result.app_url, result.slug || job.prompt, retryBtn);
             } catch (err) {
               document.getElementById("swarm-status").textContent = String(err.message || err);
             }
           });
           actions.append(retryBtn);
         }
-        row.append(actions);
+        row.append(top, meta, actions);
         list.append(row);
       });
     }
+
     function renderShelf(apps) {
+      state.apps = apps || [];
       const list = document.getElementById("shelf-list");
       list.replaceChildren();
-      if (!apps.length) {
+      updateSummaryCards();
+      if (!state.apps.length) {
         const empty = document.createElement("p");
         empty.className = "hint";
         empty.textContent = "Noch keine Apps. Swarm erzeugt sie hier.";
         list.append(empty);
         return;
       }
-      apps.forEach((app) => {
+      state.apps.forEach((app) => {
         const row = document.createElement("div");
         row.className = "shelf-item";
-        const label = document.createElement("div");
+
+        const top = document.createElement("div");
+        top.className = "item-top";
+        const label = document.createElement("span");
+        label.className = "item-title";
         label.textContent = app.title || app.slug;
-        row.append(label);
+        const tag = document.createElement("span");
+        tag.className = "badge badge-teal";
+        tag.textContent = "App";
+        top.append(label, tag);
+
+        const slugMeta = document.createElement("div");
+        slugMeta.className = "item-meta";
+        slugMeta.textContent = app.slug || "—";
+
         const actions = document.createElement("div");
         actions.className = "row-actions";
+
         const openBtn = document.createElement("button");
         openBtn.type = "button";
+        openBtn.className = "btn-primary";
         openBtn.textContent = "Öffnen";
-        openBtn.addEventListener("click", () => openApp(app.url, app.title || app.slug));
+        openBtn.addEventListener("click", () => openApp(app.url, app.title || app.slug, openBtn));
+
         const exportBtn = document.createElement("button");
         exportBtn.type = "button";
         exportBtn.textContent = "HTML exportieren";
         exportBtn.addEventListener("click", async () => {
           try {
-            const res = await fetchWithTimeout("/desk/apps/" + app.slug + "/export", {}, 4000);
+            const res = await fetchWithTimeout(
+              API_ENDPOINTS.appsBase + encodeURIComponent(app.slug) + "/export",
+              {},
+              4000
+            );
             if (!res.ok) throw new Error("Export HTTP " + res.status);
             const blob = await res.blob();
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob);
-            link.download = app.slug + ".html";
+            link.download = String(app.slug || "app") + ".html";
             link.click();
             URL.revokeObjectURL(link.href);
+            logAction("Export heruntergeladen: " + String(app.slug || "app") + ".html");
           } catch (err) {
             document.getElementById("swarm-status").textContent = String(err.message || err);
           }
         });
+
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
+        removeBtn.className = "btn-danger";
         removeBtn.textContent = "Entfernen";
         removeBtn.addEventListener("click", async () => {
           try {
-            await deleteJson("/desk/apps/" + app.slug);
+            await deleteJson(API_ENDPOINTS.appsBase + encodeURIComponent(app.slug));
             await refreshDesk();
+            logAction("App entfernt: " + String(app.slug || ""));
           } catch (err) {
             document.getElementById("swarm-status").textContent = String(err.message || err);
           }
         });
+
         actions.append(openBtn, exportBtn, removeBtn);
-        row.append(actions);
+        row.append(top, slugMeta, actions);
         list.append(row);
       });
     }
+
     function activeJobs(jobs) {
       return (jobs || []).filter((job) => job.status === "queued" || job.status === "running").length;
     }
+
     function stopPoll() {
       if (state.pollTimer) {
         clearInterval(state.pollTimer);
         state.pollTimer = null;
       }
     }
+
     function startPoll() {
       if (state.pollTimer) return;
       state.pollTimer = setInterval(() => { refreshDesk(); }, POLL_MS);
     }
+
     async function refreshDesk() {
       if (document.hidden || state.pollInFlight) return;
       state.pollInFlight = true;
       try {
-        const swarm = await getJson("/local/swarm");
+        const swarm = await getJson(API_ENDPOINTS.swarm);
+        const swarmPill = document.getElementById("swarm-pill");
+        const swarmHead = document.getElementById("swarm-headline");
+        if (swarm.offline) {
+          swarmPill.textContent = "Offline";
+          swarmPill.className = "badge badge-teal";
+          swarmHead.textContent = "Offline-Fallback bereit";
+        } else {
+          swarmPill.textContent = "Online";
+          swarmPill.className = "badge badge-success";
+          swarmHead.textContent = "Swarm aktiv";
+        }
         document.getElementById("swarm-status").textContent = swarm.message || "Swarm bereit";
         renderJobs(swarm.jobs || []);
         renderShelf(swarm.apps || []);
         if (activeJobs(swarm.jobs) > 0) startPoll();
         else stopPoll();
       } catch (err) {
+        const swarmPill = document.getElementById("swarm-pill");
+        swarmPill.textContent = "Fehler";
+        swarmPill.className = "badge badge-danger";
         document.getElementById("swarm-status").textContent =
           "Swarm nicht erreichbar. " + String(err.message || err);
       } finally {
         state.pollInFlight = false;
       }
     }
+
     async function boot() {
-      const session = await getJson("/local/desk-session");
+      const session = await getJson(API_ENDPOINTS.session);
       state.token = session.token || "";
+      document.getElementById("mode-pill").textContent = session.mode || "live";
       document.getElementById("host-status").textContent =
-        "Modus " + session.mode + " · Palette bereit";
+        "Modus " + (session.mode || "live") + " · bereit";
       await refreshDesk();
     }
+
     function tick() {
+      if (document.hidden) return;
       const now = new Date();
       document.getElementById("clock").textContent =
         now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
+
     async function submitPalette(text) {
       if (state.submitting) return;
       state.submitting = true;
@@ -408,66 +1838,116 @@
       try {
         const chosen = state.matches[state.matchIndex];
         const payloadText = chosen && input.value.trim() === "" ? chosen.command : text;
-        const result = await postJson("/local/palette", { text: payloadText });
-        document.getElementById("swarm-status").textContent = result.message || "Fertig";
-        closePalette();
+        const result = await postJson(API_ENDPOINTS.palette, { text: payloadText });
+        const msg = result.message || "Fertig";
+        document.getElementById("swarm-status").textContent = msg;
+        logAction((result.action ? "[" + result.action + "] " : "") + msg);
+        setStatus(msg, true);
+        if (overlay.classList.contains("open")) closePalette();
         await refreshDesk();
         if (result.action === "swarm") startPoll();
         if (result.open && result.app_url) {
           drawer.classList.add("open");
+          syncExpanded();
           openApp(result.app_url, payloadText);
         }
       } catch (err) {
         setStatus(String(err.message || err), false);
+        logAction("Fehler: " + String(err.message || err));
       } finally {
         state.submitting = false;
       }
     }
-    document.getElementById("search-btn").addEventListener("click", openPalette);
-    document.getElementById("start-btn").addEventListener("click", () => {
-      startMenu.classList.toggle("open");
-    });
-    document.getElementById("job-badge").addEventListener("click", () => {
+
+    appFrame.addEventListener("load", postThemeToFrame);
+    document.getElementById("search-btn").addEventListener("click", () => openPalette(""));
+    document.getElementById("card-open-jobs").addEventListener("click", () => {
+      startMenu.classList.remove("open");
       drawer.classList.toggle("open");
+      syncExpanded();
+    });
+    document.getElementById("card-open-shelf").addEventListener("click", () => {
+      drawer.classList.remove("open");
+      startMenu.classList.toggle("open");
+      syncExpanded();
+    });
+    startBtn.addEventListener("click", () => {
+      drawer.classList.remove("open");
+      startMenu.classList.toggle("open");
+      syncExpanded();
+    });
+    document.getElementById("start-close").addEventListener("click", () => closeStartMenu(true));
+    jobBadge.addEventListener("click", () => {
+      startMenu.classList.remove("open");
+      drawer.classList.toggle("open");
+      syncExpanded();
+    });
+    document.getElementById("drawer-close").addEventListener("click", () => closeDrawer(true));
+    themeToggle.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      logAction("Design gewechselt: " + state.theme);
     });
     document.getElementById("app-close").addEventListener("click", closeApp);
-    document.getElementById("app-max").addEventListener("click", () => {
+    appMaxBtn.addEventListener("click", () => {
       appWindow.classList.toggle("max");
+      syncExpanded();
     });
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) closePalette();
     });
+    document.querySelectorAll(".quick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const cmd = chip.getAttribute("data-quick-cmd") || "";
+        openPalette(cmd);
+      });
+    });
+
     input.addEventListener("input", () => {
       schedulePreview(input.value);
     });
+
     window.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
       const key = String(event.key || "").toLowerCase();
       if (event.ctrlKey && event.shiftKey && (key === "p" || event.code === "KeyP")) {
         event.preventDefault();
-        openPalette();
+        openPalette("");
+        return;
       }
       if (event.key === "Escape") {
-        if (overlay.classList.contains("open")) closePalette();
-        else if (startMenu.classList.contains("open")) startMenu.classList.remove("open");
-        else if (appWindow.classList.contains("open")) closeApp();
+        if (overlay.classList.contains("open")) {
+          event.preventDefault();
+          closePalette();
+        } else if (startMenu.classList.contains("open")) {
+          event.preventDefault();
+          closeStartMenu(true);
+        } else if (drawer.classList.contains("open")) {
+          event.preventDefault();
+          closeDrawer(true);
+        } else if (appWindow.classList.contains("open")) {
+          event.preventDefault();
+          closeApp();
+        }
+        return;
       }
       if (!overlay.classList.contains("open")) return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
         if (state.matches.length) {
           state.matchIndex = (state.matchIndex + 1) % state.matches.length;
-          renderMatches(state.matches);
+          updateActiveOption();
         }
-      }
-      if (event.key === "ArrowUp") {
+      } else if (event.key === "ArrowUp") {
         event.preventDefault();
         if (state.matches.length) {
           state.matchIndex = (state.matchIndex - 1 + state.matches.length) % state.matches.length;
-          renderMatches(state.matches);
+          updateActiveOption();
         }
       }
     });
+
     input.addEventListener("keydown", async (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key !== "Enter") return;
       event.preventDefault();
       const text = input.value.trim();
@@ -475,22 +1955,47 @@
       if (!text && !chosen) return;
       await submitPalette(text || (chosen && chosen.command) || "");
     });
+
+    /* Viewport-clamped RTL-aware Drag */
     const dragHandle = document.getElementById("app-drag");
     dragHandle.addEventListener("mousedown", (event) => {
       if (appWindow.classList.contains("max")) return;
+      if (event.target.closest("button")) return;
       const rect = appWindow.getBoundingClientRect();
-      state.drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+      const isRtl = getComputedStyle(document.documentElement).direction === "rtl";
+      const startX = isRtl ? (window.innerWidth - rect.right) : rect.left;
+      state.drag = {
+        dx: event.clientX - startX,
+        dy: event.clientY - rect.top,
+        w: rect.width,
+        h: rect.height,
+        isRtl: isRtl
+      };
     });
     window.addEventListener("mousemove", (event) => {
       if (!state.drag) return;
-      appWindow.style.left = Math.max(0, event.clientX - state.drag.dx) + "px";
-      appWindow.style.top = Math.max(0, event.clientY - state.drag.dy) + "px";
+      const maxX = Math.max(0, window.innerWidth - state.drag.w);
+      const maxY = Math.max(0, window.innerHeight - 48 - state.drag.h);
+      const rawX = state.drag.isRtl ? (window.innerWidth - event.clientX) - state.drag.dx : event.clientX - state.drag.dx;
+      const nx = Math.min(maxX, Math.max(0, rawX));
+      const ny = Math.min(maxY, Math.max(0, event.clientY - state.drag.dy));
+      appWindow.style.insetInlineStart = nx + "px";
+      appWindow.style.insetBlockStart = ny + "px";
     });
     window.addEventListener("mouseup", () => { state.drag = null; });
+
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) refreshDesk();
+      if (!document.hidden) {
+        tick();
+        refreshDesk();
+      }
     });
+
+    applyTheme(readSavedTheme(), false);
     boot().catch((err) => {
+      const modePill = document.getElementById("mode-pill");
+      modePill.textContent = "Offline";
+      modePill.className = "badge badge-danger";
       document.getElementById("host-status").textContent = String(err.message || err);
     });
     tick();

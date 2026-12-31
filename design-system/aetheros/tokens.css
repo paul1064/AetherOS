@@ -1,0 +1,110 @@
+/* AetherOS Design Tokens — Tactical Obsidian (Dark Default) & Daylight Precision (Light)
+ * Archetype: Sovereign Local-First Agentic OS Shell
+ * Dials: variance=6 | motion=3 | density=8 (no heavy backdrop-blur)
+ * Preview artifact only — live files locked under VETO #9.
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-surface: #0b1016;
+  --color-surface-sunken: #070b10;
+  --color-surface-elevated: #121922;
+  --color-surface-overlay: #18222e;
+  --color-on-surface: #e8eff7;
+  --color-muted: #96a8bc;
+  --color-border: #2b3948;
+  --color-border-strong: #647c96;
+  --color-focus-ring: #7dd3fc;
+
+  --color-primary: #38bdf8;
+  --color-on-primary: #06131e;
+  --color-primary-hover: #7dd3fc;
+  --color-primary-soft: #102b3d;
+
+  --color-success: #4ade80;
+  --color-on-success: #052010;
+  --color-success-soft: #0d2b1b;
+
+  --color-warning: #fbbf24;
+  --color-on-warning: #1f1402;
+  --color-warning-soft: #2d2106;
+
+  --color-danger: #f87171;
+  --color-on-danger: #260808;
+  --color-danger-soft: #331417;
+
+  --color-accent-teal: #2dd4bf;
+
+  --font-heading: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+  --font-body: "Segoe UI", "Noto Sans", "Liberation Sans", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrainsMono Nerd Font", "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", ui-monospace, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 9999px;
+
+  --motion-fast: 100ms;
+  --motion-enter: 160ms;
+  --motion-exit: 110ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --shadow-overlay: 0 18px 40px rgba(0, 0, 0, 0.52);
+  --shadow-window: 0 12px 28px rgba(0, 0, 0, 0.44);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --color-surface: #f3f6fa;
+  --color-surface-sunken: #e7edf4;
+  --color-surface-elevated: #ffffff;
+  --color-surface-overlay: #ffffff;
+  --color-on-surface: #0f172a;
+  --color-muted: #475569;
+  --color-border: #cbd5e1;
+  --color-border-strong: #64748b;
+  --color-focus-ring: #0284c7;
+
+  --color-primary: #0369a1;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #075985;
+  --color-primary-soft: #e0f2fe;
+
+  --color-success: #166534;
+  --color-on-success: #ffffff;
+  --color-success-soft: #dcfce7;
+
+  --color-warning: #92400e;
+  --color-on-warning: #ffffff;
+  --color-warning-soft: #fef3c7;
+
+  --color-danger: #b91c1c;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fee2e2;
+
+  --color-accent-teal: #0f766e;
+
+  --shadow-overlay: 0 14px 32px rgba(15, 23, 42, 0.16);
+  --shadow-window: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --motion-fast: 0ms;
+    --motion-enter: 0ms;
+    --motion-exit: 0ms;
+  }
+}

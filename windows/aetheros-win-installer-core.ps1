@@ -83,7 +83,7 @@ function Build-AetherBackupJobs {
         if ([string]::IsNullOrWhiteSpace($src)) { continue }
         $leaf = Split-Path -Path $src -Leaf
         if ([string]::IsNullOrWhiteSpace($leaf)) { $leaf = "RootBackup" }
-        $dest = Join-Path -Path $DestinationRoot -ChildPath $leaf
+        $dest = [System.IO.Path]::Combine($DestinationRoot, $leaf)
         $argsList = @($src, $dest, "/E", "/R:1", "/W:1", "/NP", "/NFL", "/NDL")
         if ($DryRun) {
             $argsList += "/L"
@@ -201,10 +201,10 @@ function Test-AetherIsoChecksum {
 
     if ([string]::IsNullOrWhiteSpace($Sha256SumsPath) -or -not (Test-Path -LiteralPath $Sha256SumsPath)) {
         return [pscustomobject]@{
-            Valid    = $true
+            Valid    = $false
             Actual   = $actual
             Expected = ""
-            Message  = "SHA-256 berechnet (keine SHA256SUMS-Datei zum Abgleich gefunden): $actual"
+            Message  = "SHA256SUMS-Datei fehlt - Verifikation fehlgeschlagen (Fail-Closed). Berechneter SHA-256: $actual"
         }
     }
 
